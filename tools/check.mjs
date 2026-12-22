@@ -75,19 +75,58 @@ assert.deepEqual(
     .filter(([x, z]) => Math.abs(x - 310) < 525 && Math.abs(z + 317) < 525),
 );
 const audit = data("tools/report");
-assert.equal(lights, audit.total["保留"]);
-assert.equal(fallback, 0);
+assert.equal(lights, audit.total["保留"] + audit.total["保留估高"]);
+assert.equal(fallback, audit.total["保留估高"]);
 const sampleLamps = lightTiles
   .flatMap((k) => data("lamps/" + k))
   .filter(
     ([x, z]) => Math.abs(x - 3525.9) <= 525 && Math.abs(z + 694.34) <= 525,
   );
-assert.equal(sampleLamps.length, audit.treeArea["保留"]);
+assert.equal(
+  sampleLamps.length,
+  audit.treeArea["保留"] + audit.treeArea["保留估高"],
+);
 console.log("SYT005001641", sampleLamps.length, "ground lights");
 for (const f of ["deck.js", "style.css", "index.html"])
   assert.ok(fs.existsSync(f));
-if (Object.values(audit.total).reduce((a,b)=>a+b,0)===145919) {
- assert.equal(lights,110026);
- assert.equal(sampleLamps.length,886);
- assert.equal(data('lamps/start').length,1589);
+if (Object.values(audit.total).reduce((a, b) => a + b, 0) === 145919) {
+  assert.equal(lights, 138606);
+  assert.equal(sampleLamps.length, 1229);
+  assert.equal(data("lamps/start").length, 1721);
 }
+const excluded = data("tools/omitted");
+assert.equal(excluded.length, audit.total.路廊密集列);
+assert.ok(excluded.every((r) => r[4] || r[5]));
+const bio = data("fauna"),
+  obs = bio.flatMap((a) => a[2]);
+assert.equal(bio.length, 281);
+assert.equal(obs.length, 3110);
+assert.equal(new Set(obs.map((r) => r[0])).size, 73);
+assert.ok(
+  obs.every(
+    (r) =>
+      r[2].startsWith("2024") &&
+      ["bird", "hawk", "egret", "duck", "snake", "turtle"].includes(r[1]),
+  ),
+);
+assert.ok(
+  bio.every(([x, z]) => x >= -7100 && x <= 10000 && z >= -19000 && z <= 7400),
+);
+const atlas = data("photos");
+for (const [file, author, license, source] of Object.values(atlas)) {
+  assert.ok(
+    fs.existsSync(file) &&
+      author &&
+      license &&
+      source.startsWith("https://commons.wikimedia.org/"),
+  );
+}
+console.log(
+  "Photo entries",
+  Object.keys(atlas).length,
+  "tree records covered",
+  trees.filter(
+    (r) => r[2] !== 2 && atlas[dict[r[6]] === "欖仁" ? "欖仁樹" : dict[r[6]]],
+  ).length,
+);
+console.log("Wildlife records", obs.length);

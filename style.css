@@ -1036,3 +1036,180 @@ aside button {
     padding-inline: 3px;
   }
 }
+/* Frosted sky / map overlays */
+:root {
+  --rim:
+    inset 0 1.5px 2px #ffffffe0, inset 1px -1px 5px #acdcff82,
+    0 4px 16px #052b542c;
+}
+.glass,
+dialog,
+#guide:not(:empty),
+.orb,
+nav button,
+aside button,
+#labels button {
+  -webkit-backdrop-filter: blur(25px) saturate(158%);
+  backdrop-filter: blur(25px) saturate(158%);
+  border-color: #ecfaff96;
+}
+.glass,
+dialog,
+#guide:not(:empty) {
+  background:
+    linear-gradient(145deg, #9cd7ff43, transparent 46%, #85cfff29), #092b4b99;
+  text-shadow: 0 1px 4px #001c38;
+}
+dialog {
+  background-color: #0c3155b3;
+}
+.orb,
+#search,
+#home,
+.actions button,
+nav button,
+aside button,
+#flat,
+#north,
+#macro {
+  background:
+    linear-gradient(
+      149deg,
+      #ffffffa8 0%,
+      #e3f5ff29 32%,
+      #87cfff36 66%,
+      #dff9ff78
+    ),
+    #a5ddff8a;
+  color: #082d49;
+  text-shadow: 0 1px 2px #fff7;
+}
+#panel button,
+#panel a,
+dialog button {
+  background-color: #cdeaff2c;
+  border: 1px solid #fff3;
+}
+#panel .primary {
+  background: #ace0ffcc;
+}
+#panel button:disabled {
+  opacity: 0.44;
+}
+#wild {
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+#wild canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#wild button {
+  position: absolute;
+  width: 60px;
+  height: 64px;
+  padding: 45px 0 0;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  font-weight: 700;
+  font-size: 11px;
+  color: white;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 3px #001,
+    0 0 6px #001;
+  line-height: 18px;
+  border-radius: 26px;
+  background: linear-gradient(transparent 55%, #063459cb);
+  box-shadow: inset 0 0 0 1px #ebffff77;
+}
+#wild button:after {
+  content: "";
+  display: block;
+  margin: auto;
+  width: 5px;
+  height: 5px;
+  background: white;
+  border-radius: 50%;
+}
+header {
+  z-index: 3;
+}
+#mark {
+  z-index: 2;
+}
+.obs {
+  font-size: 12px;
+  color: var(--dim);
+}
+@media (max-width: 370px) {
+  .actions {
+    gap: 4px;
+  }
+  .brand small {
+    letter-spacing: 0;
+  }
+  .brand {
+    gap: 4px;
+  }
+}
+#portrait {
+  margin: 8px 0 4px;
+  font-size: 12px;
+}
+#panel .portraitBtn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  white-space: normal;
+  overflow: hidden;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #9bceef38, #112b4647);
+}
+.portraitBtn img {
+  object-fit: cover;
+  width: 35%;
+  height: 94px;
+}
+.portraitBtn div {
+  min-width: 0;
+  flex: 1;
+  padding: 6px 8px 6px 0;
+}
+.portraitBtn strong,
+.portraitBtn span,
+.portraitBtn small {
+  display: block;
+}
+.portraitBtn strong {
+  font-size: 14px;
+  color: #e3f7ff;
+}
+.portraitBtn span {
+  font-size: 12px;
+  margin: 4px 0;
+}
+.portraitBtn small {
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.specimen {
+  display: block;
+  width: 100%;
+  max-height: 48dvh;
+  object-fit: contain;
+  border-radius: 16px;
+  margin: 12px auto;
+}
+@media (max-width: 880px) {
+  #panel:has(#portrait) {
+    max-height: min(50dvh, calc(100dvh - var(--deck) - 100px));
+  }
+}

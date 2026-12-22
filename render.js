@@ -1,3 +1,4 @@
+import { wildlife } from "./wild.js";
 import { grove, openAngle, wall } from "./detail.js";
 import { street, material, darkness } from "./lighting.js";
 import * as T from "./vendor/three.module.min.js";
@@ -565,6 +566,7 @@ export function view(s, ground, tap, moved) {
       true,
     ];
   }
+  const wildlifeLayout = wildlife(s, (a) => s.visit(a));
   function frame(time) {
     requestAnimationFrame(frame);
     if (flight) flight(time);
@@ -640,6 +642,7 @@ export function view(s, ground, tap, moved) {
       $("mark").style.left = x + "px";
       $("mark").style.top = y - 4 + "px";
     } else $("mark").hidden = true;
+    wildlifeLayout(screen, w, h);
     moved(target);
   }
   canvas.addEventListener("pointerdown", (e) => {

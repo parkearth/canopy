@@ -1,3 +1,4 @@
+import { portrait } from "./atlas.js";
 import { openCard, clearCard } from "./deck.js";
 import { nowTaipei, weather } from "./climate.js";
 import { nearby as loadLights, field } from "./lighting.js";
@@ -352,7 +353,7 @@ function moved(p) {
 async function load(x, z) {
   const stamp = ++token;
   let xx = clamp(x, -7100, 10000),
-    zz = clamp(z, -15000, 6300);
+    zz = clamp(z, -19000, 7400);
   if (xx !== x || zz !== z) {
     v.fly({ x: xx, z: zz }, 260, 0, 0.8, true);
     tell("已到資料邊界");
@@ -621,6 +622,7 @@ async function select(t, fly = false) {
     "<small>" +
       esc([t.district, t.place, t.note].filter(Boolean).join(" · ")) +
       "</small>" +
+      (pit ? "" : '<div id="portrait">讀取樹形圖例…</div>') +
       stats([
         [pit ? "周長 m" : "樹高 m", pit || t.valid ? t.height : "待核"],
         [
@@ -646,6 +648,7 @@ async function select(t, fly = false) {
       "　" +
       t.id,
   );
+  if (!pit) portrait(t.name, modal);
   on("focus", () => {
     v.inspect(t);
     clearCard();
@@ -1137,6 +1140,108 @@ async function hunter() {
     $("query").oninput();
   };
 }
+function animalCard(a) {
+  mode(-1);
+  const [n, k, date, count, method, uncert, time] = a.rows[a.index],
+    family = ["snake", "turtle"].includes(k) ? "爬蟲綱" : "鳥綱";
+  panel(
+    n,
+    '<div class="obs">' +
+      family +
+      "　·　" +
+      esc(method) +
+      "　·　不準度 " +
+      esc(uncert || "未載") +
+      "</div>" +
+      stats([
+        ["調查日期", date.slice(4, 6) + "/" + date.slice(6)],
+        ["數量", count],
+        ["同點紀錄", a.rows.length],
+      ]) +
+      '<div class="row"><button id="prevAnimal">‹ 上一筆</button><button id="allAnimal">全市圖鑑</button><button id="nextAnimal">下一筆 ›</button></div>' +
+      "<p>2024 年調查紀錄 " +
+      (a.index + 1) +
+      " / " +
+      a.rows.length +
+      " · 模型依類群示意，非即時位置。</p>" +
+      '<div id="portrait"></div>' +
+      external(a) +
+      '<div class="row"><a href="https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=' +
+      encodeURIComponent(n) +
+      '" target="_blank" rel="noopener">物種影像 ↗</a><a target="_blank" rel="noopener" href="https://data.taipei/dataset/detail?id=084c5d95-7e9f-49ad-8ab9-d741a9564189">臺北市動保處 ↗</a></div>',
+    "WILDLIFE  /  2024",
+  );
+  for (const [id, d] of [
+    ["prevAnimal", -1],
+    ["nextAnimal", 1],
+  ]) {
+    $(id).disabled = a.rows.length === 1;
+    on(id, () => {
+      a.index = (a.index + d + a.rows.length) % a.rows.length;
+      animalCard(a);
+    });
+  }
+  portrait(n, modal, true);
+  on("allAnimal", wildIndex);
+  v.draw();
+}
+function wildIndex() {
+  if (!s.sites.length) return tell("正在讀取動物資料");
+  modal(
+    "動物圖鑑 · 2024",
+    '<input id="query" placeholder="搜尋動物，例如五色鳥、斑龜"><p>臺北市動保處調查 · 依距離排序，點選紀錄飛往該點。小型動物與魚類已篩除。</p><div id="results"></div>',
+  );
+  const items = s.sites
+    .flatMap((a) => a.rows.map((r, i) => ({ a, r, i, d: dist(a, v.target) })))
+    .sort((a, b) => a.d - b.d);
+  function list() {
+    const q = $("query").value.trim().replaceAll("台", "臺"),
+      rows = items.filter((o) => o.r[0].replaceAll("台", "臺").includes(q)),
+      box = $("results");
+    box.textContent =
+      rows.length + " 筆 · " + new Set(rows.map((o) => o.r[0])).size + " 種";
+    let offset = 0;
+    function more() {
+      for (const { a, r, i, d } of rows.slice(offset, offset + 40)) {
+        const b = document.createElement("button");
+        b.innerHTML =
+          esc(r[0]) +
+          " · " +
+          r[3] +
+          " 隻<small>" +
+          r[2] +
+          "　距視心 " +
+          Math.round(d) +
+          " m</small>";
+        b.onclick = async () => {
+          close();
+          mode(-1);
+          s.wild = true;
+          a.index = i;
+          s.sites = [a, ...s.sites.filter((t) => t !== a)];
+          v.fly(a, 130, -0.35, 0.78, true);
+          await load(a.x, a.z);
+          animalCard(a);
+        };
+        box.append(b);
+      }
+      offset += 40;
+      if (rows.length > offset) {
+        const b = document.createElement("button");
+        b.textContent = "更多紀錄";
+        b.onclick = () => {
+          b.remove();
+          more();
+        };
+        box.append(b);
+      }
+    }
+    more();
+  }
+  $("query").oninput = list;
+  list();
+}
+on("fauna", wildIndex);
 function search(saved = false) {
   modal(
     saved ? "收藏圖鑑" : "探索臺北",
@@ -1372,6 +1477,7 @@ on("layers", () => {
     [
       ["official", "優先串流都發局 2025 白模"],
       ["lights", "路燈與夜間光照"],
+      ["wild", "2024 動物調查點與動態模型"],
       ["build", "三維建物與建物遮蔭"],
       ["guess", "納入缺值建物（藍灰色 9m）"],
       ["holes", "樹穴位置（橘框）"],
@@ -1397,7 +1503,7 @@ on("layers", () => {
       s.localBld.filter((a) => !a[2]).length +
       ' 棟。關閉缺值圖層會同步排除其影子。</p><button id="lookWall">近看附近外牆</button><button id="back">回大安森林公園</button>',
   );
-  for (let k of ["build", "guess", "holes", "official", "lights"])
+  for (let k of ["build", "guess", "holes", "official", "lights", "wild"])
     $(k).onchange = (e) => {
       s[k] = e.target.checked;
       if (k === "build" || k === "official") {
@@ -1432,8 +1538,8 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 2.3",
-    '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇六項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。國土 3D 另開。地面燈依桿高、地下路廊及燈距推估，缺少可靠桿高和疑似地下照明均不顯示，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。地圖約 1.05 km 見方，平移自動載入。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
+    "森境臺北 2.4",
+    '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇六項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。國土 3D 另開。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。地圖約 1.05 km 見方，平移自動載入。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );
 $("content").addEventListener("click", (e) => {
@@ -1465,10 +1571,19 @@ async function boot() {
     get("start.json"),
     get("city/index.json"),
   ]);
+  s.wild = true;
+  s.sites = [];
+  s.visit = animalCard;
   v = view(s, ground, tap, moved);
   $("macro").hidden = !s.gl;
   text("engine", s.gl ? "3D" : "2D");
   await load(s.cx, s.cz);
+  get("fauna.json")
+    .then((a) => {
+      s.sites = a.map(([x, z, rows]) => ({ x, z, rows, index: 0 }));
+      v.draw();
+    })
+    .catch(() => tell("動物資料未載入"));
   weather(
     s,
     () => {

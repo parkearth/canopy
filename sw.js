@@ -1,10 +1,14 @@
 const prefix = "canopy2-" + self.registration.scope + "-",
-  cache = prefix + "230";
+  cache = prefix + "240";
 const files = [
   "./",
   "index.html",
   "app.js",
   "deck.js",
+  "wild.js",
+  "fauna.json",
+  "atlas.js",
+  "photos.json",
   "climate.js",
   "lighting.js",
   "white.js",
@@ -61,6 +65,7 @@ self.addEventListener("fetch", (e) => {
         res.ok &&
         (u.endsWith("/trees.json") ||
           u.includes("/city/") ||
+          u.includes("/photos/") ||
           u.includes("/lamps/"))
       )
         await c.put(e.request, res.clone()).catch(() => {});
