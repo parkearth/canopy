@@ -1,3 +1,4 @@
+import { darkness } from "./lighting.js";
 import { solar, route, clamp } from "./util.js";
 export const size = 1050,
   N = 2100;
@@ -66,7 +67,7 @@ export function base(c, s) {
 }
 export function mask(c, s, trees = s.trees) {
   coords(c, s);
-  let sun = (s.sun = solar(s.date, s.time));
+  let sun = (s.sun = solar(s.date, s.time, s.cx, s.cz));
   if (sun.y <= 0) return;
   const dx = -sun.x / Math.max(sun.y, 0.12),
     dz = -sun.z / Math.max(sun.y, 0.12);
@@ -106,15 +107,18 @@ export function mask(c, s, trees = s.trees) {
   }
 }
 export function sampler(c, s) {
-  let pixels = c.getImageData(0, 0, N, N).data,
-    ox = s.cx,
+  const pixels = new Uint8Array(N * N);
+  {
+    const rgba = c.getImageData(0, 0, N, N).data;
+    for (let i = 0; i < pixels.length; i++)
+      pixels[i] = +(rgba[4 * i + 3] >= 128);
+  }
+  let ox = s.cx,
     oz = s.cz;
   return (x, z) => {
     let a = Math.floor((x - ox) * 2 + N / 2),
       b = Math.floor((z - oz) * 2 + N / 2);
-    return a < 0 || a >= N || b < 0 || b >= N
-      ? 0
-      : +(pixels[(b * N + a) * 4 + 3] >= 128);
+    return a < 0 || a >= N || b < 0 || b >= N ? 0 : pixels[b * N + a];
   };
 }
 export function coverage(sample, p, r = 75) {
@@ -133,7 +137,7 @@ export function paint(c, b, m, s) {
   let x = s.cx - 525,
     z = s.cz - 525;
   c.drawImage(b.canvas, x, z, size, size);
-  c.globalAlpha = 0.56;
+  c.globalAlpha = 0.56 * (1 - 0.7 * s.cloud);
   c.drawImage(m.canvas, x, z, size, size);
   c.globalAlpha = 1;
   if (!s.gl && s.build)
@@ -171,6 +175,18 @@ export function paint(c, b, m, s) {
       c.arc(t.x, t.z, t.r, 0, 7);
       c.fill();
     }
+  if (!s.gl && s.sun.alt < 3) {
+    const n = clamp((3 - s.sun.alt) / 9, 0, 1);
+    c.fillStyle = "rgba(6,18,44," + 0.74 * n + ")";
+    c.fillRect(x, z, size, size);
+    if (s.lights) {
+      c.globalCompositeOperation = "screen";
+      c.globalAlpha = darkness(s);
+      c.drawImage(s.pool, x, z, size, size);
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = "source-over";
+    }
+  }
   if (s.pipes.length)
     for (let p of s.pipes) {
       path(c, p);

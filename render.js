@@ -1,3 +1,5 @@
+import { grove, openAngle, wall } from "./detail.js";
+import { street, material, darkness } from "./lighting.js";
 import * as T from "./vendor/three.module.min.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import { $, clamp, deg } from "./util.js";
@@ -21,8 +23,48 @@ export function view(s, ground, tap, moved) {
     line = routeCanvas.getContext("2d");
   routeCanvas.style.cssText = "position:absolute;inset:0;pointer-events:none";
   root.append(routeCanvas);
+  let closeTarget = null,
+    fine,
+    fineAnchor,
+    fineIds = [],
+    medium = [],
+    tipsList = [],
+    saved = [],
+    settle,
+    previousFrame = 0,
+    moveQuality = 1;
+  const mobile = matchMedia("(pointer:coarse)").matches || innerWidth < 850;
+  const resting = Math.min(devicePixelRatio, mobile ? 1.7 : 1.55);
   let gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
   s.gl = !!gl;
+  let previousRevision = 0,
+    lights,
+    lightTexture,
+    lastRatio = 1,
+    dragging = false;
+  const uniforms = {
+    uLamp: { value: null },
+    uNight: { value: 0 },
+    uDusk: { value: 0 },
+    uOrigin: { value: new T.Vector2() },
+    uWet: { value: 0 },
+  };
+  const patch = (m, kind) => {
+    m.onBeforeCompile = (shader) => material(shader, uniforms, kind);
+    m.customProgramCacheKey = () => kind;
+  };
+  function lampGeometry() {
+    if (!gl) return;
+    clear(lights);
+    lightTexture?.dispose();
+    lightTexture = new T.CanvasTexture(s.pool);
+    lightTexture.generateMipmaps = false;
+    lightTexture.minFilter = T.LinearFilter;
+    uniforms.uLamp.value = lightTexture;
+    uniforms.uOrigin.value.set(s.cx, s.cz);
+    lights = street(s, uniforms);
+    scene.add(lights);
+  }
   let scene,
     renderer,
     cam,
@@ -37,9 +79,9 @@ export function view(s, ground, tap, moved) {
     obj = new T.Object3D();
   if (gl) {
     renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+    renderer.setPixelRatio((lastRatio = resting));
     scene = new T.Scene();
-    cam = new T.PerspectiveCamera(44, 1, 1, 3500);
+    cam = new T.PerspectiveCamera(44, 1, 0.18, 3500);
     scene.background = new T.Color(0xa8c9d0);
     scene.fog = new T.FogExp2(0xb4d1d0, 0.0019);
     tex = new T.CanvasTexture(ground.canvas);
@@ -49,6 +91,7 @@ export function view(s, ground, tap, moved) {
       new T.PlaneGeometry(1050, 1050),
       new T.MeshLambertMaterial({ map: tex }),
     );
+    patch(plane.material, "ground");
     plane.rotation.x = -Math.PI / 2;
     light = new T.DirectionalLight(0xffe4b5, 2);
     ambient = new T.HemisphereLight(0xe3ffff, 0x91aaa0, 1.65);
@@ -59,20 +102,49 @@ export function view(s, ground, tap, moved) {
     ring.rotation.x = Math.PI / 2;
     ring.renderOrder = 10;
     ring.visible = false;
-    scene.add(light, ambient, plane, ring);
+    scene.add(light, ambient, plane, ring, light.target);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    light.castShadow = true;
+    light.shadow.mapSize.setScalar(innerWidth < 800 ? 1024 : 2048);
+    Object.assign(light.shadow.camera, {
+      left: -365,
+      right: 365,
+      top: 365,
+      bottom: -365,
+      near: 8,
+      far: 2450,
+    });
+    light.shadow.camera.updateProjectionMatrix();
+    light.shadow.bias = -0.00021;
+    light.shadow.normalBias = 0.23;
+
     controls = new OrbitControls(cam, canvas);
     controls.screenSpacePanning = false;
-    controls.maxPolarAngle = 1.28;
+    controls.maxPolarAngle = 1.46;
     controls.minPolarAngle = 0.02;
     controls.enableDamping = true;
     controls.dampingFactor = 0.13;
-    controls.minDistance = 36;
+    controls.minDistance = 5;
     controls.maxDistance = 1300;
     controls.mouseButtons.LEFT = T.MOUSE.PAN;
     controls.mouseButtons.RIGHT = T.MOUSE.ROTATE;
     controls.touches.ONE = T.TOUCH.PAN;
     controls.touches.TWO = T.TOUCH.DOLLY_ROTATE;
-    controls.addEventListener("start", () => (flight = null));
+    controls.addEventListener("start", () => {
+      flight = null;
+      clearTimeout(settle);
+      dragging = true;
+      previousFrame = 0;
+      dirty = true;
+    });
+    controls.addEventListener("end", () => {
+      settle = setTimeout(() => {
+        dragging = false;
+        dirty = true;
+      }, 135);
+    });
     controls.addEventListener("change", () => {
       dirty = true;
       len = controls.getDistance();
@@ -100,8 +172,8 @@ export function view(s, ground, tap, moved) {
   }
   addEventListener("resize", size);
   size();
-  function position(x, z, d = len, a = angle, t = tilt) {
-    target.set(x, 0, z);
+  function position(x, z, d = len, a = angle, t = tilt, level = 0) {
+    target.set(x, level, z);
     len = d;
     angle = a;
     tilt = t;
@@ -109,7 +181,7 @@ export function view(s, ground, tap, moved) {
       controls.target.copy(target);
       cam.position.set(
         x + d * Math.sin(a) * Math.sin(t),
-        d * Math.cos(t),
+        level + d * Math.cos(t),
         z + d * Math.cos(a) * Math.sin(t),
       );
       controls.update();
@@ -117,20 +189,44 @@ export function view(s, ground, tap, moved) {
     dirty = true;
   }
   function fly(p, d = len, a = angle, t = tilt, instant = false) {
-    d = clamp(d, 40, 1280);
+    d = clamp(d, 5, 1280);
+    let level = p.y || 0;
+    if (d > 72 || instant) {
+      closeTarget = null;
+      level = 0;
+      $("macro").textContent = "近看";
+    }
+
     if (instant || Math.hypot(target.x - p.x, target.z - p.z) > 800) {
       flight = null;
-      position(p.x, p.z, d, a, t);
+      position(p.x, p.z, d, a, t, level);
       return;
     }
-    let old = [target.x, target.z, len, angle, tilt],
-      to = [p.x, p.z, d, a, t],
+    let old = [target.x, target.z, len, angle, tilt, target.y],
+      to = [p.x, p.z, d, a, t, level],
       now = performance.now();
     flight = (time) => {
-      let f = clamp((time - now) / 580, 0, 1);
+      let f = clamp((time - now) / 680, 0, 1);
       position(...old.map((v, i) => v + (to[i] - v) * (1 - (1 - f) ** 3)));
       if (f === 1) flight = null;
     };
+  }
+  function inspect(t) {
+    const d = clamp(Math.max(t.r * (w < h ? 4.2 : 2.8), t.h * 1.02), 8, 52);
+    closeTarget = t;
+    $("macro").textContent = "返回";
+    fly({ x: t.x, z: t.z, y: t.h * 0.56 }, d, openAngle(t, d, s), 1.44);
+  }
+  function facade(b) {
+    let p = wall(b, s);
+    closeTarget = b;
+    $("macro").textContent = "返回";
+    fly(p, p.d, p.a, 1.46);
+  }
+  function back() {
+    closeTarget = null;
+    $("macro").textContent = "近看";
+    fly({ x: target.x, z: target.z }, 218, -0.42, 0.88);
   }
   function clear(group) {
     if (!group) return;
@@ -143,7 +239,46 @@ export function view(s, ground, tap, moved) {
   }
   function buildings() {
     if (!gl) return;
+    previousRevision = 0;
     clear(bld);
+    const count = s.build
+      ? s.bld.reduce((a, b) => a + (b[4]?.length || 0), 0)
+      : 0;
+    if (count) {
+      const data = new Float32Array(count),
+        color = new Float32Array(count);
+      let offset = 0;
+      for (let [id, h, k, p, mesh] of s.bld) {
+        if (!mesh) continue;
+        data.set(mesh, offset);
+        const tint = 0.83 + 0.17 * Math.abs(Math.sin(p[0] * 0.88 + p[1]));
+        for (let j = 0; j < mesh.length; j += 3) {
+          let m =
+            tint * (0.57 + 0.43 * Math.min(1, mesh[j + 1] / Math.max(12, h)));
+          color[offset++] = 0.65 * m;
+          color[offset++] = 0.665 * m;
+          color[offset++] = 0.645 * m;
+        }
+      }
+      let geometry = new T.BufferGeometry();
+      geometry.setAttribute("position", new T.BufferAttribute(data, 3));
+      geometry.setAttribute("color", new T.BufferAttribute(color, 3));
+      geometry.computeVertexNormals();
+      bld = new T.Mesh(
+        geometry,
+        new T.MeshStandardMaterial({
+          side: T.DoubleSide,
+          vertexColors: true,
+          flatShading: true,
+          roughness: 0.82,
+        }),
+      );
+      bld.receiveShadow = bld.castShadow = true;
+      patch(bld.material, "building");
+      scene.add(bld);
+      dirty = true;
+      return;
+    }
     let pos = [],
       colors = [],
       idx = [];
@@ -176,6 +311,8 @@ export function view(s, ground, tap, moved) {
     geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
     geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
     geo.setIndex(idx);
+    geo = geo.toNonIndexed();
+    geo.computeVertexNormals();
     bld = new T.Mesh(
       geo,
       new T.MeshStandardMaterial({
@@ -185,39 +322,24 @@ export function view(s, ground, tap, moved) {
         roughness: 0.92,
       }),
     );
-    bld.material.onBeforeCompile = (shader) => {
-      shader.vertexShader =
-        "varying vec3 facade;\n" +
-        shader.vertexShader.replace(
-          "#include <begin_vertex>",
-          "#include <begin_vertex>\nfacade=position;",
-        );
-      shader.fragmentShader =
-        "varying vec3 facade;\n" +
-        shader.fragmentShader.replace(
-          "#include <color_fragment>",
-          `
- #include <color_fragment>
- vec3 wall=normalize(cross(dFdx(facade),dFdy(facade)));
- if(abs(wall.y)<0.35){
- float a=abs(wall.x)>abs(wall.z)?facade.z:facade.x;
- vec2 uv=vec2(a/3.3,facade.y/3.2);
- float fade=1.-smoothstep(.18,.65,length(fwidth(uv)));
- vec2 f=fract(uv);
- float windowPane=step(.17,f.x)*step(f.x,.81)*step(.24,f.y)*step(f.y,.76);
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.065,.16,.20),fade*windowPane*.64);
- diffuseColor.rgb*=1.-.18*step(.92,f.y)*fade;
- }`,
-        );
-    };
+    bld.receiveShadow = bld.castShadow = true;
+    patch(bld.material, "building");
     scene.add(bld);
   }
   function vegetation() {
     if (!gl) return;
+    clear(fine);
+    fine = null;
+    saved = [];
+    fineAnchor = null;
     clear(trees);
+    medium = s.trees.filter(
+      (t) => Math.abs(t.x - s.cx) < 300 && Math.abs(t.z - s.cz) < 300,
+    );
+    const lookup = new Set(medium);
     trees = new T.Group();
     scene.add(trees);
-    let n = s.trees.length,
+    let n = medium.length,
       mat = () =>
         new T.MeshStandardMaterial({ flatShading: true, roughness: 0.94 });
     let bark = new T.InstancedMesh(
@@ -225,12 +347,45 @@ export function view(s, ground, tap, moved) {
       new T.MeshLambertMaterial({ color: 0x78543c }),
       n,
     );
-    let crown = new T.InstancedMesh(
-      new T.IcosahedronGeometry(1, 1),
-      mat(),
-      n * 3,
+    let geo = new T.IcosahedronGeometry(1, 1),
+      attr = geo.getAttribute("position");
+    for (let i = 0; i < attr.count; i++) {
+      let x = attr.getX(i),
+        y = attr.getY(i),
+        z = attr.getZ(i);
+      let r = 0.98 + 0.085 * Math.cos(x * 9 + z * 4) * Math.cos(y * 8 - z * 4);
+      attr.setXYZ(i, r * x, r * y, r * z);
+    }
+    let crown = new T.InstancedMesh(geo, mat(), n * 3);
+    patch(crown.material, "leaf");
+    patch(bark.material, "trunk");
+    const far = new T.InstancedMesh(
+      new T.IcosahedronGeometry(1, 0),
+      new T.MeshLambertMaterial({ flatShading: true }),
+      s.trees.length,
     );
     s.trees.forEach((t, i) => {
+      obj.position.set(t.x, t.h * 0.68, t.z);
+      obj.rotation.set(0, 0, 0);
+      obj.scale.set(t.r, t.h * 0.34, t.r);
+      obj.updateMatrix();
+      far.setMatrixAt(i, obj.matrix);
+      far.setColorAt(i, new T.Color(t.color));
+    });
+    const distant = s.trees.filter((t) => !lookup.has(t));
+    let edge = new T.InstancedMesh(
+      far.geometry.clone(),
+      far.material.clone(),
+      distant.length,
+    );
+    distant.forEach((t, i) => {
+      obj.position.set(t.x, t.h * 0.68, t.z);
+      obj.scale.set(t.r, t.h * 0.34, t.r);
+      obj.updateMatrix();
+      edge.setMatrixAt(i, obj.matrix);
+      edge.setColorAt(i, new T.Color(t.color));
+    });
+    medium.forEach((t, i) => {
       let r = t.r,
         h = t.h,
         a = (t.x + t.z) * 1.71;
@@ -239,6 +394,10 @@ export function view(s, ground, tap, moved) {
       obj.scale.set(t.w, h * 0.72, t.w);
       obj.updateMatrix();
       bark.setMatrixAt(i, obj.matrix);
+      obj.position.y = h * 0.68;
+      obj.scale.set(r, h * 0.34, r);
+      obj.updateMatrix();
+
       for (let j = 0; j < 3; j++) {
         let k = a + j * 2.094;
         obj.position.set(
@@ -258,21 +417,134 @@ export function view(s, ground, tap, moved) {
         );
       }
     });
-    trees.add(bark, crown);
+    bark.receiveShadow = crown.receiveShadow = true;
+    crown.castShadow = true;
+    trees.add(bark, crown, far);
+    // Fine branch tips break up the silhouette without loading a model per tree.
+    const near = s.trees.filter(
+      (t) => Math.abs(t.x - s.cx) < 185 && Math.abs(t.z - s.cz) < 185,
+    );
+    const tips = new T.InstancedMesh(
+      new T.IcosahedronGeometry(1, 0),
+      new T.MeshLambertMaterial({ flatShading: true }),
+      near.length * 9,
+    );
+    patch(tips.material, "leaf");
+    near.forEach((t, i) => {
+      for (let j = 0; j < 9; j++) {
+        const a = t.x * 1.3 + t.z + j * 2.4,
+          k = (j + 1) / 10,
+          r = t.r * (0.65 + 0.1 * Math.sin(a * 9)) * Math.sqrt(1 - k * k);
+        obj.position.set(
+          t.x + r * Math.cos(a),
+          t.h * (0.62 + 0.3 * k),
+          t.z + r * Math.sin(a),
+        );
+        obj.rotation.set(0.4, a, k);
+        obj.scale.set(t.r * 0.43, t.h * 0.136, t.r * 0.38);
+        obj.updateMatrix();
+        tips.setMatrixAt(i * 9 + j, obj.matrix);
+        tips.setColorAt(
+          i * 9 + j,
+          new T.Color(t.color).multiplyScalar(
+            0.68 + 0.55 * k + 0.12 * Math.cos(a),
+          ),
+        );
+      }
+    });
+    tips.receiveShadow = true;
+    tipsList = near;
+    trees.add(tips, edge);
     dirty = true;
+  }
+  function closeDetail() {
+    const desired = len < 64 && !flight && !dragging;
+    if (!desired && (!fine || len < 74)) return;
+    if (
+      desired &&
+      fineAnchor &&
+      Math.hypot(fineAnchor.x - target.x, fineAnchor.z - target.z) < 5
+    )
+      return;
+    clear(fine);
+    fine = null;
+    fineAnchor = null;
+    for (let [mesh, id, m] of saved) {
+      mesh.setMatrixAt(id, m);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    saved = [];
+    if (desired) {
+      const metric = (t) =>
+        Math.min(
+          Math.hypot(t.x - target.x, t.z - target.z),
+          Math.hypot(t.x - cam.position.x, t.z - cam.position.z) + 3,
+        );
+      const close = medium
+        .filter((t) => metric(t) < 42)
+        .sort((a, b) => metric(a) - metric(b))
+        .slice(0, mobile ? 8 : 14);
+      const zero = new T.Matrix4().makeScale(0, 0, 0);
+      function hide(mesh, i) {
+        let m = new T.Matrix4();
+        mesh.getMatrixAt(i, m);
+        saved.push([mesh, i, m]);
+        mesh.setMatrixAt(i, zero);
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+      for (let t of close) {
+        let i = medium.indexOf(t),
+          j = tipsList.indexOf(t);
+        hide(trees.children[0], i);
+        for (let k = 0; k < 3; k++) hide(trees.children[1], i * 3 + k);
+        if (j >= 0)
+          for (let k = 0; k < 9; k++) hide(trees.children[3], j * 9 + k);
+      }
+      fine = grove(close, patch);
+      scene.add(fine);
+      fineAnchor = target.clone();
+    }
+    renderer.shadowMap.needsUpdate = s.sun.y > 0;
   }
   function draw() {
     if (gl) {
       plane.position.set(s.cx, 0, s.cz);
       tex.needsUpdate = true;
       let u = s.sun;
-      light.position.set(u.x, Math.max(u.y, 0.05), u.z);
-      light.intensity = clamp(u.y * 7, 0, 2.5);
-      light.color.set(u.alt < 23 ? 0xffbd7b : 0xffedcf);
-      ambient.intensity = u.y > 0 ? 1.64 : 0.63;
-      scene.background.set(
-        u.y <= 0 ? 0x193448 : u.alt < 23 ? 0xf7d5b7 : 0xb3d6dd,
+      light.target.position.set(s.cx, 0, s.cz);
+      light.position.set(
+        s.cx + u.x * 1230,
+        Math.max(u.y, 0.001) * 1230,
+        s.cz + u.z * 1230,
       );
+      if (previousRevision !== s.shadowRevision) {
+        renderer.shadowMap.needsUpdate = u.y > 0;
+        previousRevision = s.shadowRevision;
+      }
+      const day = clamp((u.alt + 7) / 13, 0, 1),
+        cloud = s.cloud;
+      uniforms.uNight.value = darkness(s);
+      uniforms.uDusk.value = clamp((3 - s.sun.alt) / 9, 0, 1);
+      uniforms.uWet.value = s.wet;
+      if (lights) {
+        lights.visible = s.lights;
+        lights.userData.glow.visible = uniforms.uNight.value > 0.001;
+        lights.userData.bulb.material.color.setScalar(
+          0.28 + uniforms.uNight.value * 0.92,
+        );
+      }
+      light.intensity = clamp(u.y * 9, 0, 2.7) * (1 - 0.77 * cloud);
+      light.color
+        .set(0xffa761)
+        .lerp(new T.Color(0xfff5e1), clamp((u.alt - 4) / 34, 0, 1));
+      ambient.intensity = 0.33 + day * (1.15 + 0.42 * cloud);
+      ambient.color.set(0x759cea).lerp(new T.Color(0xe1f4ff), day);
+      ambient.groundColor.set(0x424a78).lerp(new T.Color(0x91a994), day);
+      scene.background
+        .set(0x0a1732)
+        .lerp(new T.Color(0xf1bd93), clamp((u.alt + 7) / 11, 0, 1))
+        .lerp(new T.Color(0xa9d4eb), clamp((u.alt - 4) / 21, 0, 1))
+        .lerp(new T.Color(0xb3c2c8), day * cloud);
       scene.fog.color.copy(scene.background);
       ring.visible = !!s.sel;
       if (s.sel) {
@@ -307,7 +579,29 @@ export function view(s, ground, tap, moved) {
     if (gl) {
       if (shift) cam.setViewOffset(w, h, 0, shift, w, h);
       else cam.clearViewOffset();
-      scene.fog.density = 0.38 / Math.max(260, len);
+      scene.fog.density =
+        (0.33 + 0.1 * s.cloud + 0.24 * s.wet) / Math.max(260, len);
+      const moving = dragging || Boolean(flight);
+      if (moving && previousFrame && time - previousFrame > 45)
+        moveQuality = 0.85;
+      previousFrame = moving ? time : 0;
+      const ratio = moving ? Math.min(moveQuality, devicePixelRatio) : resting;
+      if (ratio !== lastRatio) renderer.setPixelRatio((lastRatio = ratio));
+      if (trees) {
+        closeDetail();
+        if (closeTarget && len > 74 && !flight) {
+          closeTarget = null;
+          $("macro").textContent = "近看";
+          controls.target.y = 0;
+        }
+        let low = (moving && len >= 64) || len > 625;
+        trees.children[4].visible = !low;
+        if (fine) fine.visible = !low;
+        trees.children[0].visible = trees.children[1].visible = !low;
+        trees.children[2].visible = low;
+        trees.children[3].visible = !low && len < 485;
+      }
+      ring.visible = !!s.sel && len >= 64;
       renderer.render(scene, cam);
     } else {
       ctx.fillStyle = "#173431";
@@ -340,7 +634,7 @@ export function view(s, ground, tap, moved) {
       });
     }
     $("north").style.transform = "rotate(" + -angle + "rad)";
-    if (s.sel) {
+    if (s.sel && len >= 64) {
       let [x, y, ok] = screen(s.sel);
       $("mark").hidden = !ok || x < 0 || y < 0 || x > w || y > h;
       $("mark").style.left = x + "px";
@@ -379,14 +673,40 @@ export function view(s, ground, tap, moved) {
         new T.Vector3(),
       );
       if (!p) return;
-      let hit = trees && ray.intersectObjects(trees.children)[0],
-        t = hit
-          ? s.trees[
-              Math.floor(
-                hit.instanceId / (hit.object === trees.children[1] ? 3 : 1),
-              )
-            ]
-          : null;
+      // Cheap analytic picking avoids raycasting every triangle in the forest.
+      let hit, t;
+      const sphere = new T.Sphere(),
+        at = new T.Vector3();
+      for (let tree of s.trees) {
+        sphere.center.set(tree.x, tree.h * 0.72, tree.z);
+        sphere.radius = Math.max(0.9, tree.r * 0.92);
+        if (!ray.ray.intersectSphere(sphere, at)) continue;
+        const distance = at.distanceTo(cam.position);
+        if (!hit || distance < hit.distance) {
+          hit = { distance };
+          t = tree;
+        }
+      }
+      let lamp =
+        s.lights &&
+        lights &&
+        ray.intersectObjects(lights.children.slice(0, 2))[0];
+      if (lamp && (!hit || lamp.distance < hit.distance))
+        return tap({ x: p.x, z: p.z }, null, s.lamps[lamp.instanceId]);
+      if (s.lights && !dragging) {
+        let best = innerWidth < 880 ? 10 : 6,
+          candidate;
+        for (let l of s.lamps) {
+          let [x, y, visible] = screen(l);
+          if (!visible) continue;
+          let d = Math.hypot(x - e.clientX, y - e.clientY);
+          if (d < best) {
+            best = d;
+            candidate = l;
+          }
+        }
+        if (candidate) return tap(p, null, candidate);
+      }
       tap({ x: p.x, z: p.z }, t);
     } else
       tap({
@@ -405,5 +725,16 @@ export function view(s, ground, tap, moved) {
   $("north").onclick = () => fly(target, len, 0);
   position(s.cx, s.cz);
   requestAnimationFrame(frame);
-  return { fly, draw, vegetation, buildings, target };
+  return {
+    inspect,
+    facade,
+    back,
+    closeUp: () => !!closeTarget,
+    lampGeometry,
+    fly,
+    draw,
+    vegetation,
+    buildings,
+    target,
+  };
 }

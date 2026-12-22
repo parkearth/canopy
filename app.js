@@ -1,3 +1,5 @@
+import { nowTaipei, weather } from "./climate.js";
+import { nearby as loadLights, field } from "./lighting.js";
 import { $, geo, local, solar, dist, clamp, deg, contains } from "./util.js";
 import {
   surface,
@@ -32,7 +34,14 @@ const s = {
   routes: [],
   ri: 2,
   date,
-  time: 930,
+  time: nowTaipei().time,
+  live: true,
+  lights: true,
+  lamps: [],
+  cloud: 0.18,
+  wet: 0,
+  official: true,
+  source: "OSM",
   years: 0,
 };
 const read = (k, f) =>
@@ -96,6 +105,47 @@ async function get(u) {
   if (!r.ok) throw Error(u);
   return r.json();
 }
+// The first view has a small, self-contained extract. Build the city index only on demand.
+let complete, clusters;
+async function ensureCity() {
+  if (!complete)
+    complete = get("trees.json")
+      .then(([, a]) => {
+        const grid = new Map();
+        for (let r of a) {
+          let k = Math.floor(r[0] / 500) * 1000 + Math.floor(-r[1] / 500);
+          if (!grid.has(k)) grid.set(k, []);
+          grid.get(k).push(r);
+        }
+        rows = a;
+        clusters = grid;
+        return true;
+      })
+      .catch(() => {
+        complete = null;
+        tell("全市樹籍暫無法載入，僅顯示開場區域");
+        return false;
+      });
+  return complete;
+}
+function cells(x, z) {
+  if (!clusters) return rows;
+  let nearby = [];
+  for (
+    let i = Math.floor((x - 525) / 500);
+    i <= Math.floor((x + 525) / 500);
+    i++
+  )
+    for (
+      let j = Math.floor((z - 525) / 500);
+      j <= Math.floor((z + 525) / 500);
+      j++
+    ) {
+      let a = clusters.get(i * 1000 + j);
+      if (a) nearby.push(...a);
+    }
+  return nearby;
+}
 function info(r) {
   return {
     x: r[0],
@@ -153,10 +203,17 @@ function draw() {
   paint(ground, bg, shadow, s);
   v.draw();
 }
+let previousMask = [];
 function sun() {
-  mask(shadow, s);
-  s.sample = sampler(shadow, s);
+  const params = [s.cx, s.cz, s.trees, s.bld, s.build, s.guess, s.date, s.time];
+  if (params.some((value, i) => previousMask[i] !== value)) {
+    previousMask = params;
+    mask(shadow, s);
+    s.sample = s.sun.y <= 0 ? () => 0 : sampler(shadow, s);
+    s.shadowRevision = (s.shadowRevision || 0) + 1;
+  }
   let night = s.sun.y <= 0;
+  text("night", night ? "試看正午" : "試看夜景");
   text(
     "sun",
     (night ? "☾ " : "☀ ") +
@@ -205,7 +262,41 @@ function sun() {
   }
   draw();
 }
-function updateTime() {
+function switchTime(live) {
+  s.live = live;
+  text("live", live ? "● 即時" : "回現在");
+  $("live").classList.toggle("active", live);
+}
+function sync() {
+  if (!s.live) return;
+  const t = nowTaipei();
+  if (t.date === s.date && t.time === s.time) return;
+  $("date").value = t.date;
+  $("time").value = t.time;
+  updateTime(true);
+}
+on("live", () => {
+  if (play) $("play").click();
+  switchTime(true);
+  sync();
+});
+on("night", () => {
+  if (!ready) return;
+  if (play) $("play").click();
+  $("time").value = s.sun.alt > 0 ? 1200 : 720;
+  updateTime();
+});
+setInterval(() => {
+  if (ready && !document.hidden) sync();
+}, 12000);
+document.addEventListener("visibilitychange", () => {
+  if (ready && !document.hidden) sync();
+});
+$("time").value = s.time;
+switchTime(true);
+function updateTime(live = false) {
+  if (!live) switchTime(false);
+  if (!ready) return;
   let d = $("date").value || s.date,
     m = s.date.slice(5, 7) !== d.slice(5, 7);
   s.date = d;
@@ -226,6 +317,7 @@ $("date").onchange = () => {
   if (s.mode === 2) season();
 };
 on("play", () => {
+  if (!ready) return;
   if (play) {
     clearInterval(play);
     play = null;
@@ -233,7 +325,7 @@ on("play", () => {
   } else {
     text("play", "Ⅱ");
     play = setInterval(() => {
-      $("time").value = s.time >= 1140 ? 300 : s.time + 15;
+      $("time").value = (s.time + 15) % 1440;
       updateTime();
     }, 450);
   }
@@ -282,6 +374,8 @@ async function load(x, z) {
       if (index.includes(k)) keys.push(k);
     }
   let missed = false;
+  const localTrees = x === 310 && z === -317 ? true : ensureCity();
+  let lamps = loadLights(x, z).catch(() => null);
   let data = await Promise.all(
     keys.map(async (k) => {
       try {
@@ -293,8 +387,12 @@ async function load(x, z) {
       }
     }),
   );
+  const street = await lamps;
+  await localTrees;
   if (stamp !== token) return;
-  if (city.size > 28)
+  s.lamps = street || [];
+  s.lampError = !street;
+  if (city.size > 15)
     for (let k of city.keys()) if (!keys.includes(k)) city.delete(k);
   s.cx = x;
   s.cz = z;
@@ -329,7 +427,7 @@ async function load(x, z) {
   });
   raw = [];
   s.pits = [];
-  for (let r of rows)
+  for (let r of cells(x, z))
     if (Math.abs(r[0] - x) < 525 && Math.abs(-r[1] - z) < 525)
       (r[2] === 2 ? s.pits : raw).push(info(r));
   if (s.sel && Math.hypot(s.sel.x - x, s.sel.z - z) > 350) s.sel = null;
@@ -344,23 +442,91 @@ async function load(x, z) {
     tell("已離開步行分析範圍");
     if (s.mode === 0) walk();
   }
+  s.pool = field(s);
+  v.lampGeometry();
+  s.localBld = s.bld;
+  s.source = "OSM";
+  s.missed = missed;
   base(bg, s);
   v.buildings();
   refresh();
   sun();
-  text(
-    "status",
-    (missed ? "部分街廓離線 · " : "") +
-      "街區 " +
-      raw.length.toLocaleString() +
-      " 株 · " +
-      s.bld.length.toLocaleString() +
-      " 棟輪廓",
-  );
+  models(stamp);
   if (s.mode === 4) pulse();
   if (s.mode === -1 && !s.sel) $("panel").hidden = true;
   ready = true;
 }
+let worker,
+  job = 0;
+function status() {
+  text(
+    "status",
+    (s.missed ? "街廓不全 · " : "") +
+      raw.length.toLocaleString() +
+      " 株 · " +
+      (s.lampError
+        ? "路燈未載入"
+        : s.lamps.length.toLocaleString() + " 筆燈籍") +
+      " · " +
+      s.source,
+  );
+}
+function models(stamp) {
+  let id = ++job;
+  if (!s.official || !s.build || !navigator.onLine || !window.Worker) {
+    if (worker) {
+      worker.terminate();
+      worker = null;
+    }
+    s.source = !s.build ? "隱藏建物" : s.official ? "OSM 備援" : "OSM";
+    status();
+    return;
+  }
+  let out = [];
+  function fallback() {
+    if (stamp !== token || job !== id) return;
+    s.source = "OSM 備援";
+    status();
+  }
+  try {
+    worker ??= new Worker("./white.js");
+    worker.onerror = () => {
+      worker?.terminate();
+      worker = null;
+      fallback();
+    };
+    s.source = "OSM · 白模載入中";
+    status();
+    worker.onmessage = ({ data: d }) => {
+      if (stamp !== token || job !== id || d.id !== id) return;
+      if (d.error) return fallback();
+      for (let part of d.data) out.push(part);
+      if (!d.final) {
+        s.source = "OSM · 白模 " + d.done + "/" + d.total;
+        status();
+        return;
+      }
+      if (!out.length || d.failed > Math.max(1, d.total * 0.1))
+        return fallback();
+      s.source =
+        "都發局 2025" +
+        (d.failed ? " 部分" : "") +
+        " · " +
+        out.length.toLocaleString() +
+        " 件";
+      s.bld = out;
+      v.buildings();
+      sun();
+      status();
+    };
+    worker.postMessage({ id, x: s.cx, z: s.cz, mobile: innerWidth < 850 });
+  } catch {
+    fallback();
+  }
+}
+addEventListener("online", () => {
+  if (ready && s.source.includes("OSM")) models(token);
+});
 function panel(title, h, code = "CANOPY   /   02") {
   $("panel").hidden = false;
   $("panel").innerHTML =
@@ -432,7 +598,7 @@ function external(t) {
 }
 async function select(t, fly = false) {
   if (!t) return;
-  if (s.mode !== 3) mode(-1);
+  if (s.mode !== 3) mode(-1, true);
   if (fly) {
     v.fly(t, 205, -0.42, 0.83, true);
     await load(t.x, t.z);
@@ -466,7 +632,8 @@ async function select(t, fly = false) {
         ],
       ]) +
       external(t) +
-      '<div class="row"><button id="detail">調查紀錄</button>' +
+      '<div class="row"><button id="detail">紀錄</button>' +
+      (s.gl && !pit ? '<button id="focus">近看</button>' : "") +
       (!pit && !t.plan
         ? '<button id="collect" class="primary">' +
           (book.has(t.id) ? "★ 已收藏" : "☆ 收藏圖鑑") +
@@ -477,6 +644,10 @@ async function select(t, fly = false) {
       "　" +
       t.id,
   );
+  on("focus", () => {
+    v.inspect(t);
+    $("panel").hidden = true;
+  });
   on("collect", () => {
     if (book.has(t.id)) book.delete(t.id);
     else book.add(t.id);
@@ -507,7 +678,7 @@ async function select(t, fly = false) {
     ),
   );
 }
-function tap(p, t) {
+function tap(p, t, lamp) {
   if (!ready) return;
   if (action) {
     if (Math.max(Math.abs(p.x - s.cx), Math.abs(p.z - s.cz)) > 465)
@@ -517,6 +688,36 @@ function tap(p, t) {
     action = action === "a" ? "b" : "";
     walk();
     sun();
+    return;
+  }
+  if (!s.gl && s.lights) lamp = s.lamps.find((l) => dist(l, p) < 3);
+  if (lamp) {
+    mode(-1);
+    panel(
+      "路燈 " + lamp.id,
+      stats([
+        ["桿高 m", lamp.h + (lamp.ok ? "" : "*")],
+        ["燈數", lamp.n],
+        ["估計 W", Math.round(lamp.sum)],
+      ]) +
+        "<p>" +
+        esc(lamp.dist) +
+        "區 · " +
+        esc(
+          lamp.kinds.map((k) => k[0] + " " + k[1] + "W").join(" / ") ||
+            "燈型未填",
+        ) +
+        "<br>使用年 " +
+        esc(lamp.year || "未填") +
+        " · " +
+        esc(lamp.updated.slice(0, 10)) +
+        "</p><p>" +
+        (lamp.ok ? "" : "* 桿高依瓦數推估。") +
+        (lamp.n > 30 ? "燈數異常，光效以 30 盞封頂。" : "") +
+        "燈光為模擬，無即時亮滅或故障資料。</p>" +
+        external(lamp),
+      "TAIPEI  /  LIGHT",
+    );
     return;
   }
   if (s.holes) {
@@ -536,18 +737,26 @@ function tap(p, t) {
   if (b)
     panel(
       "建築物輪廓",
-      "<p>OSM Way " +
+      (b[2] === 3 ? "<p>都發局 2025 · 節點物件 " : "<p>OSM Way ") +
         b[0] +
         "<br>模型高度 " +
         b[1] +
         " m · " +
-        ["無高度，以 9 m 示意", "樓層 × 3.2 m", "OSM 高度標記"][b[2]] +
+        ["無高度，以 9 m 示意", "樓層 × 3.2 m", "OSM 高度標記", "I3S 幾何高差"][
+          b[2]
+        ] +
         "</p>" +
-        external(p),
+        external(p) +
+        (s.gl ? '<button id="front">近看立面</button>' : ""),
       "CITY  /  BUILDING",
     );
+  if (b && s.gl)
+    on("front", () => {
+      v.facade(b);
+      $("panel").hidden = true;
+    });
 }
-function mode(i) {
+function mode(i, skip = false) {
   if (s.mode === 1 && i !== 1) stopLens();
   if (i !== 2) {
     $("leaves").replaceChildren();
@@ -565,7 +774,7 @@ function mode(i) {
     .querySelectorAll("nav button")
     .forEach((b, j) => b.classList.toggle("active", j === i));
   if (i >= 0) [walk, lens, season, sim, pulse, hunter][i]();
-  if (ready) sun();
+  if (ready && !skip) sun();
 }
 document.querySelector("nav").innerHTML = labels
   .map(
@@ -882,7 +1091,12 @@ function seasonTarget() {
     Math.floor((+s.date.slice(5, 7) - 1) / 3)
   ];
 }
-function hunter() {
+async function hunter() {
+  if (!clusters) {
+    panel("樹木獵人", "載入圖鑑…");
+    await ensureCity();
+    if (s.mode !== 5) return;
+  }
   let a = rows.filter((r) => book.has(r[3])).map(info),
     types = new Set(a.map((t) => t.name)),
     ds = new Set(a.map((t) => t.district));
@@ -931,7 +1145,13 @@ function search(saved = false) {
       '</div><div id="results"></div>',
   );
   let wait;
-  function list() {
+  const box = $("results");
+  async function list() {
+    if (!clusters) {
+      box.textContent = "讀取全市樹籍…";
+      await ensureCity();
+    }
+    if ($("results") !== box || !box.closest("dialog").open) return;
     let q = $("query").value.trim().toUpperCase().split(/\s+/);
     let a = rows.filter(
       (r) =>
@@ -990,10 +1210,11 @@ function locate(cb) {
   );
 }
 on("where", () =>
-  locate((p, e) => {
+  locate(async (p, e) => {
+    await ensureCity();
     let best = 400,
       r;
-    for (let a of rows) {
+    for (let a of cells(p.x, p.z)) {
       if (a[2] === 2) continue;
       let d = Math.hypot(a[0] - p.x, -a[1] - p.z);
       if (d < best) {
@@ -1052,9 +1273,12 @@ function labelsAR() {
     if (++count === 6) break;
   }
 }
-function scan(p, err) {
+async function scan(p, err) {
+  let id = session;
+  if (err !== null) await ensureCity();
+  if (id !== session) return;
   nearby = [];
-  for (let a of rows) {
+  for (let a of cells(p.x, p.z)) {
     let dx = a[0] - p.x,
       dz = -a[1] - p.z;
     if (a[2] === 2 || Math.abs(dx) > 90 || Math.abs(dz) > 90) continue;
@@ -1140,9 +1364,12 @@ function lens() {
   });
 }
 on("layers", () => {
+  if (!ready) return;
   modal(
     "圖層與資料品質",
     [
+      ["official", "優先串流都發局 2025 白模"],
+      ["lights", "路燈與夜間光照"],
       ["build", "三維建物與建物遮蔭"],
       ["guess", "納入缺值建物（藍灰色 9m）"],
       ["holes", "樹穴位置（橘框）"],
@@ -1158,20 +1385,44 @@ on("layers", () => {
           "</label>",
       )
       .join("") +
-      "<p>本區高度標記 " +
-      s.bld.filter((a) => a[2] === 2).length +
+      "<p>來源 " +
+      esc(s.source) +
+      "<br>本區備援 OSM 高度標記 " +
+      s.localBld.filter((a) => a[2] === 2).length +
       " 棟 · 樓層推估 " +
-      s.bld.filter((a) => a[2] === 1).length +
+      s.localBld.filter((a) => a[2] === 1).length +
       " 棟 · 缺值 " +
-      s.bld.filter((a) => !a[2]).length +
-      ' 棟。關閉缺值圖層會同步排除其影子。</p><button id="back">回大安森林公園</button>',
+      s.localBld.filter((a) => !a[2]).length +
+      ' 棟。關閉缺值圖層會同步排除其影子。</p><button id="lookWall">近看附近外牆</button><button id="back">回大安森林公園</button>',
   );
-  for (let k of ["build", "guess", "holes"])
+  for (let k of ["build", "guess", "holes", "official", "lights"])
     $(k).onchange = (e) => {
       s[k] = e.target.checked;
+      if (k === "build" || k === "official") {
+        s.bld = s.localBld;
+        models(token);
+      }
       v.buildings();
       sun();
     };
+  $("lookWall").hidden = !s.gl;
+  on("lookWall", () => {
+    close();
+    if (!s.build) return tell("請先開啟三維建物圖層");
+    let b = null,
+      min = Infinity;
+    for (const r of s.bld) {
+      if (!(r[2] || s.guess) || r[1] < 8) continue;
+      const d = Math.hypot(r[3][0] - v.target.x, r[3][1] - v.target.z);
+      if (d < min) {
+        b = r;
+        min = d;
+      }
+    }
+    if (!b) return tell("附近沒有適合近看的建築");
+    mode(-1);
+    v.facade(b);
+  });
   on("back", () => {
     close();
     $("home").click();
@@ -1179,8 +1430,8 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 2.0",
-    '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。國土 3D 另開。地圖約 1.05 km 見方，平移自動載入。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
+    "森境臺北 2.2",
+    '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。國土 3D 另開。路燈依公園處燈籍推估，無即時開關、配光或照度驗證。點天氣查更新時間。地圖約 1.05 km 見方，平移自動載入。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );
 $("content").addEventListener("click", (e) => {
@@ -1191,14 +1442,38 @@ $("content").addEventListener("click", (e) => {
     mode(5);
   }
 });
+on("macro", () => {
+  if (!ready) return;
+  if (v.closeUp()) {
+    v.back();
+    return;
+  }
+  const t = s.sel?.h
+    ? s.sel
+    : s.trees.reduce(
+        (a, b) => (!a || dist(b, v.target) < dist(a, v.target) ? b : a),
+        null,
+      );
+  if (!t) return tell("此處沒有可近看的樹木");
+  mode(-1);
+  v.inspect(t);
+});
 async function boot() {
   [[D, rows], index] = await Promise.all([
-    get("trees.json"),
+    get("start.json"),
     get("city/index.json"),
   ]);
   v = view(s, ground, tap, moved);
-  text("engine", s.gl ? "WebGL 3D" : "2D 相容模式");
+  $("macro").hidden = !s.gl;
+  text("engine", s.gl ? "3D" : "2D");
   await load(s.cx, s.cz);
+  weather(
+    s,
+    () => {
+      if (ready) draw();
+    },
+    modal,
+  );
   let t = s.trees.find((t) => t.id === "DA0015001404");
   if (t && innerWidth > 880) select(t);
   if (changes.length) tell("已套用本機植樹方案");

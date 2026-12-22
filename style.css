@@ -588,3 +588,89 @@ video {
     display: none;
   }
 }
+.weather {
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 6px;
+  margin-bottom: 5px;
+  gap: 3px;
+}
+.weather button {
+  font-size: 12px;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+#wx {
+  color: var(--fg);
+  padding-left: 0;
+}
+#night {
+  color: var(--gold);
+  background: #ffc97814;
+}
+#live {
+  color: var(--mint);
+  background: #96ffcf16;
+}
+#live.active {
+  color: #10342e;
+  background: var(--mint);
+}
+@media (max-width: 880px) and (min-height: 581px) {
+  #panel {
+    bottom: calc(var(--bottom) + 191px);
+  }
+  #status {
+    font-size: 10px;
+    max-width: 96vw;
+  }
+  .weather button {
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+  footer {
+    font-size: 8px;
+  }
+}
+@media (max-width: 360px), (max-height: 580px) {
+  .weather button {
+    font-size: 10px;
+    padding: 4px 2px;
+  }
+  #clock .weather {
+    gap: 1px;
+  }
+}
+#macro {
+  font-size: 13px;
+  color: var(--mint);
+  padding-inline: 2px;
+}
+@media (max-width: 880px) {
+  aside {
+    top: 32%;
+    gap: 0;
+  }
+  aside button,
+  #flat,
+  #north {
+    height: 33px;
+  }
+  #macro {
+    font-size: 12px;
+  }
+}
+@media (max-height: 620px) {
+  aside {
+    top: 100px;
+  }
+}
+@media (max-width: 880px) and (max-height: 750px) and (min-height: 581px) {
+  aside {
+    top: 37%;
+  }
+  aside button,
+  #flat,
+  #north {
+    height: 29px;
+  }
+}

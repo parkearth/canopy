@@ -4,7 +4,7 @@ export const dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z),
 export const geo = (p) => [25.03 - p.z / 110800, 121.53 + p.x / 100900],
   local = (a, b) => ({ x: (b - 121.53) * 100900, z: (25.03 - a) * 110800 });
 export const deg = Math.PI / 180;
-export function solar(date, time) {
+export function solar(date, time, x = 0, z = 0) {
   const day =
     (Date.parse(date + "T00:00Z") -
       Date.parse(date.slice(0, 4) + "-01-01T00:00Z")) /
@@ -12,9 +12,9 @@ export function solar(date, time) {
     1;
   const B = (2 * Math.PI * (day - 81)) / 364,
     eq = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
-  const h = ((time + eq + 6.12 - 720) * deg) / 4,
+  const h = ((time + eq + 4 * (1.53 + x / 100900) - 720) * deg) / 4,
     d = 23.44 * deg * Math.sin(((day - 81) * 2 * Math.PI) / 365),
-    l = 25.04 * deg;
+    l = (25.03 - z / 110800) * deg;
   let y = Math.sin(l) * Math.sin(d) + Math.cos(l) * Math.cos(d) * Math.cos(h);
   return {
     x: -Math.cos(d) * Math.sin(h),

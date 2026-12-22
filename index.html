@@ -7,7 +7,15 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#102925" />
-    <title>森境臺北 ・ Taipei Canopy 2.0</title>
+    <title>森境臺北 ・ Taipei Canopy 2.2</title>
+    <link rel="preload" href="start.json" as="fetch" crossorigin="anonymous" />
+    <link
+      rel="preload"
+      href="lamps/start.json"
+      as="fetch"
+      crossorigin="anonymous"
+    />
+    <link rel="modulepreload" href="vendor/three.module.min.js" />
     <link rel="manifest" href="app.webmanifest" />
     <link rel="apple-touch-icon" href="192.png" />
     <link rel="stylesheet" href="style.css" />
@@ -19,7 +27,7 @@
     <header>
       <div class="brand">
         <img src="192.png" width="42" alt="" />
-        <div>森境臺北<small>TAIPEI CANOPY　02</small></div>
+        <div>森境臺北<small>TAIPEI CANOPY　2.2</small></div>
       </div>
       <button id="search" class="glass">⌕　搜尋公園、路名或樹種</button>
       <div class="glass actions">
@@ -36,10 +44,15 @@
       <button id="north" title="朝北">N</button
       ><button id="zoom" title="放大">＋</button
       ><button id="out" title="縮小">−</button
-      ><button id="orbit" title="旋轉">↻</button><button id="flat">2D</button
-      ><button id="layers" title="圖層">☷</button>
+      ><button id="orbit" title="旋轉">↻</button
+      ><button id="macro" title="近看樹木">近看</button
+      ><button id="flat">2D</button><button id="layers" title="圖層">☷</button>
     </aside>
     <section class="glass" id="clock">
+      <div class="line weather">
+        <button id="wx">讀取天氣…</button><button id="night">試看夜景</button
+        ><button id="live">● 即時</button>
+      </div>
       <div class="line">
         <b id="sun"></b><input type="date" id="date" aria-label="日期" /><button
           id="play"
@@ -50,10 +63,10 @@
       <input
         type="range"
         id="time"
-        min="300"
-        max="1140"
-        step="5"
-        value="930"
+        min="0"
+        max="1439"
+        step="1"
+        value="0"
         aria-label="臺北時間"
       />
       <div class="line minor">
@@ -63,6 +76,7 @@
     <div id="status" class="glass">載入樹籍與街廓…</div>
     <footer>
       <span id="engine"></span> ·
+      <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> ·
       <a
         href="https://data.taipei/dataset/detail?id=7a49d00c-a5ff-4a6b-be9e-aaa6dc1ff7e8"
         target="_blank"

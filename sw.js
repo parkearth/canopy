@@ -1,9 +1,16 @@
 const prefix = "canopy2-" + self.registration.scope + "-",
-  cache = prefix + "01";
+  cache = prefix + "220";
 const files = [
   "./",
   "index.html",
   "app.js",
+  "climate.js",
+  "lighting.js",
+  "white.js",
+  "vendor/draco_decoder.wasm",
+  "vendor/draco_wasm_wrapper.js",
+  "lamps/index.json",
+
   "util.js",
   "terrain.js",
   "render.js",
@@ -11,7 +18,9 @@ const files = [
   "app.webmanifest",
   "512.png",
   "192.png",
-  "trees.json",
+  "start.json",
+  "detail.js",
+  "lamps/start.json",
   "city/index.json",
   "city/-1_-1.json",
   "city/-1_0.json",
@@ -47,7 +56,12 @@ self.addEventListener("fetch", (e) => {
         r = await c.match(e.request);
       if (r) return r;
       let res = await fetch(e.request);
-      if (res.ok && u.includes("/city/"))
+      if (
+        res.ok &&
+        (u.endsWith("/trees.json") ||
+          u.includes("/city/") ||
+          u.includes("/lamps/"))
+      )
         await c.put(e.request, res.clone()).catch(() => {});
       return res;
     })(),
