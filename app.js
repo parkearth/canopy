@@ -1,3 +1,5 @@
+import { showcase, actions } from "./wild.js";
+import { catalog } from "./catalog.js";
 import { portrait } from "./atlas.js";
 import { openCard, clearCard } from "./deck.js";
 import { nowTaipei, weather } from "./climate.js";
@@ -455,7 +457,13 @@ async function load(x, z) {
   sun();
   models(stamp);
   if (s.mode === 4) pulse();
-  if (s.mode === -1 && !s.sel) clearCard();
+  if (
+    s.mode === -1 &&
+    !s.sel &&
+    (!s.observation ||
+      Math.hypot(s.observation.x - x, s.observation.z - z) > 525)
+  )
+    clearCard();
   ready = true;
 }
 let worker,
@@ -768,6 +776,7 @@ function mode(i, skip = false) {
     if (breeze) wind();
   }
   s.mode = i;
+  s.observation = null;
   action = "";
   s.sel = null;
   clearCard();
@@ -1142,6 +1151,7 @@ async function hunter() {
 }
 function animalCard(a) {
   mode(-1);
+  s.observation = a;
   const [n, k, date, count, method, uncert, time] = a.rows[a.index],
     family = ["snake", "turtle"].includes(k) ? "爬蟲綱" : "鳥綱";
   panel(
@@ -1158,12 +1168,14 @@ function animalCard(a) {
         ["數量", count],
         ["同點紀錄", a.rows.length],
       ]) +
-      '<div class="row"><button id="prevAnimal">‹ 上一筆</button><button id="allAnimal">全市圖鑑</button><button id="nextAnimal">下一筆 ›</button></div>' +
+      '<button class="primary" id="watchAnimal">◉　3D 觀察　·　' +
+      actions[catalog[n].mode] +
+      '</button><div class="row"><button id="prevAnimal">‹ 上一筆</button><button id="allAnimal">全市圖鑑</button><button id="nextAnimal">下一筆 ›</button></div>' +
       "<p>2024 年調查紀錄 " +
       (a.index + 1) +
       " / " +
       a.rows.length +
-      " · 模型依類群示意，非即時位置。</p>" +
+      " · 動態路徑為模擬，非即時位置。</p>" +
       '<div id="portrait"></div>' +
       external(a) +
       '<div class="row"><a href="https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=' +
@@ -1181,6 +1193,7 @@ function animalCard(a) {
       animalCard(a);
     });
   }
+  on("watchAnimal", () => showcase(n, modal));
   portrait(n, modal, true);
   on("allAnimal", wildIndex);
   v.draw();
@@ -1538,7 +1551,7 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 2.4",
+    "森境臺北 2.5",
     '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇六項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。國土 3D 另開。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。地圖約 1.05 km 見方，平移自動載入。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );

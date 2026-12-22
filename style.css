@@ -1213,3 +1213,40 @@ header {
     max-height: min(50dvh, calc(100dvh - var(--deck) - 100px));
   }
 }
+#wild button {
+  padding: 0 6px;
+  height: 44px;
+  width: auto;
+  min-width: 54px;
+  background: radial-gradient(ellipse, #06223eb5, transparent 74%);
+  box-shadow: none;
+  font-size: 12px;
+}
+#wild button:after {
+  margin: 2px auto -6px;
+  background: #ceefff;
+}
+#panel #watchAnimal {
+  width: 100%;
+  padding: 9px;
+  font-size: 14px;
+  color: #123859;
+  letter-spacing: 1px;
+  text-shadow: none;
+  background: linear-gradient(110deg, #e4faffde, #9ad5ffdb);
+}
+#studio {
+  height: min(40dvh, 340px);
+  border-radius: 21px;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at 42% 35%,
+    #bddeea,
+    #789fae 60%,
+    #385d73
+  );
+  box-shadow: inset 0 1px 3px #fff9;
+}
+#studio canvas {
+  touch-action: none;
+}

@@ -130,3 +130,6 @@ console.log(
   ).length,
 );
 console.log("Wildlife records", obs.length);
+const names = [...new Set(obs.map((r) => r[0]))];
+assert.equal(new Set(names.map((n) => atlas[n][0])).size, 73);
+for (const n of names) assert.match(atlas[n][2], /^(CC|Public domain)/);

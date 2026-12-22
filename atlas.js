@@ -1,3 +1,4 @@
+import { catalog } from "./catalog.js";
 // Curated mature forms first. External images are always labelled as unverified.
 let index;
 const elm = (tag, txt) => {
@@ -79,9 +80,13 @@ export async function portrait(n, modal, animal = false) {
   pic.onerror = fallback;
   pic.src = src;
   const label = animal
-    ? "網路圖例 · 待核對"
+    ? curated
+      ? "物種實拍"
+      : "網路圖例 · 待核對"
     : curated
-      ? "成樹範例"
+      ? entry[5] === "特徵局部"
+        ? "局部特徵"
+        : "成樹樹形參考"
       : "網路圖例 · 樹形未核對";
   const btn = elm("button", "");
   btn.className = "portraitBtn";
@@ -90,7 +95,11 @@ export async function portrait(n, modal, animal = false) {
     elm("strong", label + "　⤢"),
     elm(
       "span",
-      animal ? "放大比對外形與色斑" : tips[n] || "點圖放大，對照樹冠與分枝",
+      animal
+        ? catalog[n].field
+        : entry[5] === "特徵局部"
+          ? "局部辨識用，點圖放大"
+          : tips[n] || "點圖放大，對照樹冠與分枝",
     ),
     elm("small", author + " · " + license),
   );
@@ -106,7 +115,9 @@ export async function portrait(n, modal, animal = false) {
         "p",
         animal
           ? "圖片僅供辨識，並非調查當日拍攝。"
-          : (tips[n] || "可對照枝葉與樹冠輪廓") +
+          : (entry[5] === "特徵局部"
+              ? "照片僅顯示局部特徵"
+              : tips[n] || "可對照枝葉與樹冠輪廓") +
               "。圖片僅供辨識，並非選取植株實拍。",
       ),
       link(author + " · 原圖 ↗", page),

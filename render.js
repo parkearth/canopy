@@ -1,3 +1,4 @@
+import { stillPass } from "./still.js";
 import { wildlife } from "./wild.js";
 import { grove, openAngle, wall } from "./detail.js";
 import { street, material, darkness } from "./lighting.js";
@@ -566,7 +567,9 @@ export function view(s, ground, tap, moved) {
       true,
     ];
   }
-  const wildlifeLayout = wildlife(s, (a) => s.visit(a));
+  const actors = gl ? new T.Scene() : null;
+  const compose = gl ? stillPass(renderer, scene, cam, actors) : null;
+  const wildlifeLayout = wildlife(s, (a) => s.visit(a), actors);
   function frame(time) {
     requestAnimationFrame(frame);
     if (flight) flight(time);
@@ -574,7 +577,17 @@ export function view(s, ground, tap, moved) {
       controls.update();
       target.copy(controls.target);
     }
-    if (!dirty) return;
+    const modalOpen = document.querySelector("dialog").open;
+    if (!dirty) {
+      if (
+        gl &&
+        !document.hidden &&
+        !modalOpen &&
+        wildlifeLayout(screen, w, h, len, time, false)
+      )
+        compose(true, true, false, light, ambient);
+      return;
+    }
     dirty = false;
     shift =
       w <= 880 && h > 580 && !$("panel").hidden ? Math.min(175, h * 0.2) : 0;
@@ -604,7 +617,9 @@ export function view(s, ground, tap, moved) {
         trees.children[3].visible = !low && len < 485;
       }
       ring.visible = !!s.sel && len >= 64;
-      renderer.render(scene, cam);
+      cam.updateMatrixWorld();
+      const active = wildlifeLayout(screen, w, h, len, time, true);
+      compose(active, !moving, true, light, ambient);
     } else {
       ctx.fillStyle = "#173431";
       ctx.fillRect(0, 0, w, h);
@@ -642,7 +657,7 @@ export function view(s, ground, tap, moved) {
       $("mark").style.left = x + "px";
       $("mark").style.top = y - 4 + "px";
     } else $("mark").hidden = true;
-    wildlifeLayout(screen, w, h);
+    if (!gl) wildlifeLayout(screen, w, h, len, time, true);
     moved(target);
   }
   canvas.addEventListener("pointerdown", (e) => {
