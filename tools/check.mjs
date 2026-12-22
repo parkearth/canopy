@@ -74,3 +74,20 @@ assert.deepEqual(
     .flatMap((k) => data("lamps/" + k))
     .filter(([x, z]) => Math.abs(x - 310) < 525 && Math.abs(z + 317) < 525),
 );
+const audit = data("tools/report");
+assert.equal(lights, audit.total["保留"]);
+assert.equal(fallback, 0);
+const sampleLamps = lightTiles
+  .flatMap((k) => data("lamps/" + k))
+  .filter(
+    ([x, z]) => Math.abs(x - 3525.9) <= 525 && Math.abs(z + 694.34) <= 525,
+  );
+assert.equal(sampleLamps.length, audit.treeArea["保留"]);
+console.log("SYT005001641", sampleLamps.length, "ground lights");
+for (const f of ["deck.js", "style.css", "index.html"])
+  assert.ok(fs.existsSync(f));
+if (Object.values(audit.total).reduce((a,b)=>a+b,0)===145919) {
+ assert.equal(lights,110026);
+ assert.equal(sampleLamps.length,886);
+ assert.equal(data('lamps/start').length,1589);
+}

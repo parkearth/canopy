@@ -1,3 +1,4 @@
+import { openCard, clearCard } from "./deck.js";
 import { nowTaipei, weather } from "./climate.js";
 import { nearby as loadLights, field } from "./lighting.js";
 import { $, geo, local, solar, dist, clamp, deg, contains } from "./util.js";
@@ -453,7 +454,7 @@ async function load(x, z) {
   sun();
   models(stamp);
   if (s.mode === 4) pulse();
-  if (s.mode === -1 && !s.sel) $("panel").hidden = true;
+  if (s.mode === -1 && !s.sel) clearCard();
   ready = true;
 }
 let worker,
@@ -466,7 +467,7 @@ function status() {
       " 株 · " +
       (s.lampError
         ? "路燈未載入"
-        : s.lamps.length.toLocaleString() + " 筆燈籍") +
+        : s.lamps.length.toLocaleString() + " 筆地面燈") +
       " · " +
       s.source,
   );
@@ -528,14 +529,15 @@ addEventListener("online", () => {
   if (ready && s.source.includes("OSM")) models(token);
 });
 function panel(title, h, code = "CANOPY   /   02") {
-  $("panel").hidden = false;
+  openCard();
   $("panel").innerHTML =
     '<div class="line"><div><div class="eyebrow">' +
     esc(code) +
     "</div><h2>" +
     esc(title) +
-    '</h2></div><button id="dismiss">✕</button></div>' +
+    '</h2></div><div class="fold"><button id="fold" aria-label="收合資訊">⌄</button><button id="dismiss" aria-label="關閉">✕</button></div></div>' +
     h;
+  on("fold", () => $("restore").click());
   on("dismiss", () => mode(-1));
   $("panel").scrollTop = 0;
 }
@@ -646,7 +648,7 @@ async function select(t, fly = false) {
   );
   on("focus", () => {
     v.inspect(t);
-    $("panel").hidden = true;
+    clearCard();
   });
   on("collect", () => {
     if (book.has(t.id)) book.delete(t.id);
@@ -753,7 +755,7 @@ function tap(p, t, lamp) {
   if (b && s.gl)
     on("front", () => {
       v.facade(b);
-      $("panel").hidden = true;
+      clearCard();
     });
 }
 function mode(i, skip = false) {
@@ -765,7 +767,7 @@ function mode(i, skip = false) {
   s.mode = i;
   action = "";
   s.sel = null;
-  $("panel").hidden = true;
+  clearCard();
   if (i !== 0) {
     s.a = s.b = null;
     s.routes = [];
@@ -1430,8 +1432,8 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 2.2",
-    '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。國土 3D 另開。路燈依公園處燈籍推估，無即時開關、配光或照度驗證。點天氣查更新時間。地圖約 1.05 km 見方，平移自動載入。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
+    "森境臺北 2.3",
+    '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇六項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。國土 3D 另開。地面燈依桿高、地下路廊及燈距推估，缺少可靠桿高和疑似地下照明均不顯示，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。地圖約 1.05 km 見方，平移自動載入。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );
 $("content").addEventListener("click", (e) => {

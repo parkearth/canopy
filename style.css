@@ -674,3 +674,365 @@ video {
     height: 29px;
   }
 }
+
+/* 2.3 sky glass controls */
+:root {
+  --ink: #123451;
+  --fg: #f7fcff;
+  --dim: #e0f2ff;
+  --mint: #b8e6ff;
+  --gold: #d4f1ff;
+  --edge: #def6ff69;
+  --base: calc(29px + env(safe-area-inset-bottom));
+  --deck: calc(var(--base) + 78px);
+  --top: max(12px, env(safe-area-inset-top));
+  --rim:
+    inset 0 1.5px 2px #ffffffb3, inset 0 -2px 5px #c3efff50,
+    0 5px 18px #011d3c38;
+}
+[hidden] {
+  display: none !important;
+}
+.glass,
+dialog,
+#guide:not(:empty),
+.orb,
+nav button,
+aside button,
+#labels button {
+  background:
+    linear-gradient(145deg, #c3e9ff50, transparent 50%, #6fc6ff30), #193e60c9;
+  border: 1px solid var(--edge);
+  box-shadow: var(--rim);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  backdrop-filter: blur(20px) saturate(145%);
+  color: var(--fg);
+}
+dialog {
+  background-color: #13385bed;
+}
+dialog::backdrop {
+  background: #08274655;
+}
+#mark,
+#live.active,
+#panel .primary {
+  background: var(--mint);
+  color: var(--ink);
+}
+#night,
+#live {
+  background: #b9e9ff21;
+}
+#panel button,
+#panel a,
+dialog button {
+  background-color: #cceaff20;
+  border-radius: 30px;
+}
+#panel .fold button,
+dialog #close,
+#play {
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  flex: none;
+  font-size: 18px;
+  background: #cbeaff2b;
+}
+.fold {
+  display: flex;
+  gap: 5px;
+}
+#panel > .line:first-child {
+  align-items: flex-start;
+}
+header {
+  left: max(15px, env(safe-area-inset-left));
+  right: max(15px, env(safe-area-inset-right));
+  top: var(--top);
+}
+.brand img {
+  filter: hue-rotate(71deg);
+  border-radius: 50%;
+}
+.actions {
+  display: flex;
+  gap: 10px;
+  padding: 0;
+}
+#status {
+  display: block;
+  top: calc(var(--top) + 51px);
+  left: max(16px, env(safe-area-inset-left));
+  font-size: clamp(10px, 2.9vw, 13px);
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: white;
+  text-shadow:
+    0 1px 3px #001328,
+    0 0 6px #001225;
+  box-shadow: none;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+#dock,
+#quick,
+nav,
+aside {
+  display: flex;
+  gap: 12px;
+  padding: 0;
+  z-index: 5;
+}
+#quick {
+  right: max(15px, env(safe-area-inset-right));
+  top: calc(var(--top) + 56px);
+  flex-direction: column;
+}
+#dock {
+  bottom: var(--base);
+  left: 50%;
+  transform: translateX(-50%);
+  gap: clamp(10px, 5vw, 28px);
+}
+.orb,
+#search,
+#home,
+.actions button,
+nav button,
+aside button,
+#flat,
+#north,
+#macro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+  width: 60px;
+  height: 60px;
+  min-width: 0;
+  padding: 0;
+  overflow: visible;
+  border-radius: 50%;
+  text-align: center;
+  color: #103756;
+  background:
+    linear-gradient(140deg, #f3fcffbd, transparent 48%, #70b9f083), #afdfffce;
+  text-shadow: 0 1px 1px #fff6;
+  transition:
+    transform 0.18s ease,
+    background 0.2s;
+  font-weight: 650;
+}
+.orb svg,
+nav svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  margin: 0;
+}
+#more svg {
+  stroke-width: 3;
+}
+#quick button,
+.actions button,
+#search,
+#home {
+  width: 44px;
+  height: 44px;
+}
+.orb span {
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+.orb[aria-expanded="true"],
+#more[aria-expanded="true"],
+nav button.active,
+aside button.on {
+  background: linear-gradient(135deg, #81ceff8f, transparent), #155584ce;
+  color: white;
+  text-shadow: none;
+  outline: 1px solid #e9faffaa;
+  outline-offset: 3px;
+}
+.orb:active,
+nav button:active,
+aside button:active {
+  scale: 0.92;
+}
+nav,
+aside,
+#panel,
+#clock {
+  left: 50%;
+  right: auto;
+  top: auto;
+  bottom: var(--deck);
+  transform: translateX(-50%);
+  width: min(94vw, 380px);
+  max-height: calc(100dvh - var(--deck) - var(--top) - 82px);
+  overflow: auto;
+  z-index: 4;
+}
+nav,
+aside {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: min(95vw, 290px);
+  padding: 10px;
+}
+nav button {
+  font-size: 11px;
+  width: 70px;
+  height: 70px;
+}
+aside {
+  width: min(96vw, 300px);
+}
+aside button,
+#flat,
+#north,
+#macro {
+  width: 56px;
+  height: 56px;
+  font-size: 18px;
+}
+#macro {
+  font-size: 14px;
+}
+#panel,
+#clock {
+  padding: 14px 16px;
+  overscroll-behavior: contain;
+}
+#panel {
+  max-height: min(43dvh, calc(100dvh - var(--deck) - var(--top) - 82px));
+}
+#clock {
+  padding: 12px;
+}
+#clock input {
+  border-radius: 30px;
+}
+#guide {
+  top: calc(var(--top) + 83px);
+}
+footer {
+  bottom: calc(5px + env(safe-area-inset-bottom));
+  right: 0;
+  width: 100%;
+  text-align: center;
+}
+#query {
+  font-size: 16px;
+}
+#results button {
+  border-radius: 16px;
+}
+#more:focus-visible,
+button:focus-visible {
+  outline: 2px solid white;
+}
+@media (min-width: 881px) {
+  #panel {
+    left: 26px;
+    bottom: var(--base);
+    transform: none;
+    max-height: calc(100dvh - 150px);
+    width: min(345px, 31vw);
+  }
+}
+@media (max-height: 515px) {
+  :root {
+    --base: calc(18px + env(safe-area-inset-bottom));
+    --deck: calc(var(--base) + 55px);
+  }
+  #dock .orb {
+    width: 48px;
+    height: 48px;
+    gap: 0;
+  }
+  #dock svg {
+    width: 19px;
+    height: 19px;
+  }
+  nav,
+  aside {
+    width: min(90vw, 570px);
+    gap: 8px;
+  }
+  nav button {
+    width: 63px;
+    height: 63px;
+  }
+  #panel,
+  #clock,
+  nav,
+  aside {
+    max-height: calc(100dvh - var(--deck) - var(--top) - 58px);
+  }
+  footer {
+    font-size: 8px;
+    bottom: env(safe-area-inset-bottom);
+  }
+  #status {
+    top: calc(var(--top) + 45px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #clock,
+  #panel,
+  nav,
+  aside,
+  #quick,
+  dialog[open] {
+    animation: rise 0.21s ease-out;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 9px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+}
+input::placeholder {
+  color: #daf0ff;
+  opacity: 0.88;
+}
+#dock .orb[aria-expanded="true"],
+header #more[aria-expanded="true"] {
+  background-color: #226699ea;
+  color: white;
+}
+#dock .orb[aria-expanded="false"]:hover {
+  background-color: #c2e7ff;
+}
+#dock .orb,
+#quick .orb,
+header .orb,
+nav button,
+aside button {
+  touch-action: manipulation;
+}
+@media (max-width: 365px) {
+  #clock {
+    padding: 8px;
+  }
+  #clock .weather button {
+    padding-inline: 3px;
+  }
+}

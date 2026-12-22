@@ -1,9 +1,10 @@
 const prefix = "canopy2-" + self.registration.scope + "-",
-  cache = prefix + "220";
+  cache = prefix + "230";
 const files = [
   "./",
   "index.html",
   "app.js",
+  "deck.js",
   "climate.js",
   "lighting.js",
   "white.js",

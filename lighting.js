@@ -32,7 +32,8 @@ export async function nearby(x, z) {
         if (Math.abs(a - x) > 525 || Math.abs(b - z) > 525) continue;
         let watt = kinds[0]?.[1] || 75,
           ok = height >= 2 && height <= 35;
-        let h = ok ? height : watt >= 130 ? 9 : 5;
+        if (!ok) continue;
+        let h = height;
         let count = clamp(n, 1, 30),
           sum = 0;
         for (let k = 0; k < count; k++) sum += kinds[k]?.[1] || watt;
