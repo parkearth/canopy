@@ -1,0 +1,1261 @@
+import { $, geo, local, solar, dist, clamp, deg, contains } from "./util.js";
+import {
+  surface,
+  base,
+  mask,
+  sampler,
+  coverage,
+  paint,
+  calculate,
+} from "./terrain.js";
+import { view } from "./render.js";
+const text = (id, t) => {
+    if ($(id)) $(id).textContent = t;
+  },
+  on = (id, f) => {
+    if ($(id)) $(id).onclick = f;
+  };
+const date = new Date(Date.now() + 28800000).toISOString().slice(0, 10);
+const s = {
+  cx: 310,
+  cz: -317,
+  mode: -1,
+  build: true,
+  guess: true,
+  holes: false,
+  bld: [],
+  land: [],
+  roads: [],
+  trees: [],
+  pits: [],
+  pipes: [],
+  routes: [],
+  ri: 2,
+  date,
+  time: 930,
+  years: 0,
+};
+const read = (k, f) =>
+    JSON.parse(localStorage.getItem("forest2-" + k) || "null") ?? f,
+  save = (k, v) => localStorage.setItem("forest2-" + k, JSON.stringify(v));
+let changes = read("plan", []),
+  book = new Set(read("book", [])),
+  rows = [],
+  D = [],
+  index,
+  city = new Map(),
+  v,
+  token = 0,
+  debounce,
+  action = "",
+  history = [],
+  play,
+  notice,
+  raw = [],
+  ready = false;
+const ground = surface(),
+  bg = surface(),
+  shadow = surface(),
+  ref = surface();
+const labels = [
+  "追逐樹蔭",
+  "森林透視",
+  "四季時光",
+  "植樹模擬",
+  "森林脈動",
+  "樹木獵人",
+];
+const paths = [
+  "M4 19C-1 7 22 17 17 6M4 16a2 2 0 1 0 .01 4 2 2 0 1 0 0-4M17 2a2 2 0 1 0 .01 4 2 2 0 1 0 0-4",
+  "M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M12 7a5 5 0 1 0 .01 10 5 5 0 1 0 0-10",
+  "M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M12 7a5 5 0 1 0 .01 10 5 5 0 1 0 0-10",
+  "M12 22V10M12 16Q2 17 2 7Q12 7 12 16M12 12Q12 2 22 2Q22 12 12 12",
+  "M2 13h5l3-9 4 16 3-7h5",
+  "M4 4q5-2 8 1 3-3 8-1v16q-4-2-8 0-4-2-8 0zM12 5v15",
+];
+const esc = (v) =>
+  String(v ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+function tell(t) {
+  text("guide", t);
+  clearTimeout(notice);
+  notice = setTimeout(() => text("guide", ""), 3500);
+}
+function modal(title, h) {
+  text("title", title);
+  $("content").innerHTML = h;
+  if (!$("content").parentElement.open) $("content").parentElement.showModal();
+}
+const close = () => $("content").parentElement.close();
+on("close", close);
+async function get(u) {
+  let r = await fetch(u);
+  if (!r.ok) throw Error(u);
+  return r.json();
+}
+function info(r) {
+  return {
+    x: r[0],
+    z: -r[1],
+    kind: r[2],
+    id: r[3],
+    district: D[r[4]],
+    place: D[r[5]],
+    name: D[r[6]] || "未分類",
+    height: r[7],
+    diam: r[8],
+    survey: D[r[9]],
+    updated: D[r[10]],
+    note: D[r[11]],
+  };
+}
+function grow(t, years = 0) {
+  let valid = t.height > 0 && t.height <= 50,
+    h = (valid ? t.height : 5) + years * 0.28,
+    m = +s.date.slice(5, 7);
+  let color = t.kind ? "#77ac57" : "#368c72",
+    r = clamp(h * 0.31, 1, 7);
+  if (/榕/.test(t.name)) {
+    r *= 1.27;
+    color = "#438556";
+  }
+  if (/椰|棕/.test(t.name)) r *= 0.66;
+  if (/櫻|梅/.test(t.name) && m <= 3) color = "#ffbdd1";
+  if (/黃花風鈴|阿勃勒/.test(t.name) && m >= 3 && m <= 6) color = "#ffe287";
+  if (/楓|欖仁|落羽松|烏桕/.test(t.name) && (m >= 11 || m === 1)) {
+    color = "#d47a40";
+    r *= 0.85;
+  }
+  if (/楓|落羽松/.test(t.name) && m === 2) r *= 0.42;
+  return {
+    ...t,
+    valid,
+    h,
+    r,
+    w: clamp(t.diam > 0 && t.diam <= 300 ? t.diam / 200 : 0.1, 0.055, 1),
+    color,
+  };
+}
+function refresh() {
+  let map = new Map(raw.map((t) => [t.id, t]));
+  for (let t of changes)
+    if (t.del) map.delete(t.id);
+    else if (Math.abs(t.x - s.cx) < 525 && Math.abs(t.z - s.cz) < 525)
+      map.set(t.id, t);
+  s.trees = Array.from(map.values(), (t) => grow(t, s.years));
+  if (s.sel && s.sel.kind !== 2) s.sel = s.trees.find((t) => t.id === s.sel.id);
+  v.vegetation();
+}
+function draw() {
+  paint(ground, bg, shadow, s);
+  v.draw();
+}
+function sun() {
+  mask(shadow, s);
+  s.sample = sampler(shadow, s);
+  let night = s.sun.y <= 0;
+  text(
+    "sun",
+    (night ? "☾ " : "☀ ") +
+      String(Math.floor(s.time / 60)).padStart(2, "0") +
+      ":" +
+      String(s.time % 60).padStart(2, "0"),
+  );
+  text(
+    "elev",
+    "仰角 " +
+      Math.round(s.sun.alt) +
+      "°" +
+      (s.sun.alt < 7 && !night ? " · 截短長影" : ""),
+  );
+  let p = s.sel || v.target;
+  text(
+    "shade",
+    night
+      ? "日落後不計遮蔭"
+      : (s.sel ? "選點" : "視心") +
+          " 75m 遮蔭估 " +
+          coverage(s.sample, p) +
+          "%",
+  );
+  if (s.a && s.b) {
+    calculate(s);
+    routeResults();
+  }
+  if (s.mode === 3 && $("delta")) {
+    mask(
+      ref,
+      s,
+      raw.map((t) => grow(t)),
+    );
+    let before = coverage(sampler(ref, s), p);
+    text(
+      "delta",
+      night
+        ? "日落後不計差異"
+        : "原況 " +
+            before +
+            "% → 方案 " +
+            coverage(s.sample, p) +
+            "%（半徑 75m）",
+    );
+  }
+  draw();
+}
+function updateTime() {
+  let d = $("date").value || s.date,
+    m = s.date.slice(5, 7) !== d.slice(5, 7);
+  s.date = d;
+  s.time = +$("time").value;
+  if (m) {
+    refresh();
+    if (s.mode === 5) hunter();
+  }
+  sun();
+}
+$("time").oninput = () => {
+  clearTimeout(debounce);
+  debounce = setTimeout(updateTime, 65);
+};
+$("date").value = date;
+$("date").onchange = () => {
+  updateTime();
+  if (s.mode === 2) season();
+};
+on("play", () => {
+  if (play) {
+    clearInterval(play);
+    play = null;
+    text("play", "▷");
+  } else {
+    text("play", "Ⅱ");
+    play = setInterval(() => {
+      $("time").value = s.time >= 1140 ? 300 : s.time + 15;
+      updateTime();
+    }, 450);
+  }
+});
+let panTimer;
+function moved(p) {
+  if (!ready) return;
+  clearTimeout(panTimer);
+  panTimer = setTimeout(() => {
+    if (Math.abs(p.x - s.cx) > 180 || Math.abs(p.z - s.cz) > 180)
+      load(p.x, p.z);
+    else if (!s.sel) {
+      if (s.mode === 3) {
+        sun();
+        return;
+      }
+      if (s.sun.y > 0)
+        text("shade", "視心 75m 遮蔭估 " + coverage(s.sample, p) + "%");
+      if (s.mode === 4) pulse();
+    }
+  }, 240);
+}
+async function load(x, z) {
+  const stamp = ++token;
+  let xx = clamp(x, -7100, 10000),
+    zz = clamp(z, -15000, 6300);
+  if (xx !== x || zz !== z) {
+    v.fly({ x: xx, z: zz }, 260, 0, 0.8, true);
+    tell("已到資料邊界");
+  }
+  x = xx;
+  z = zz;
+  text("status", "載入街廓…");
+  let keys = [];
+  for (
+    let i = Math.floor((x - 560) / 1000);
+    i <= Math.floor((x + 560) / 1000);
+    i++
+  )
+    for (
+      let j = Math.floor((z - 560) / 1000);
+      j <= Math.floor((z + 560) / 1000);
+      j++
+    ) {
+      let k = i + "_" + j;
+      if (index.includes(k)) keys.push(k);
+    }
+  let missed = false;
+  let data = await Promise.all(
+    keys.map(async (k) => {
+      try {
+        if (!city.has(k)) city.set(k, await get("city/" + k + ".json"));
+        return city.get(k);
+      } catch {
+        missed = true;
+        return [[], [], []];
+      }
+    }),
+  );
+  if (stamp !== token) return;
+  if (city.size > 28)
+    for (let k of city.keys()) if (!keys.includes(k)) city.delete(k);
+  s.cx = x;
+  s.cz = z;
+  [s.bld, s.roads, s.land] = [0, 1, 2].map((i) => {
+    let map = new Map();
+    for (let tile of data)
+      for (let r of tile[i]) {
+        if (map.has(r[0])) continue;
+        let p = r.at(-1),
+          l = Infinity,
+          u = Infinity,
+          b = -Infinity,
+          a = -Infinity;
+        for (let j = 0; j < p.length; j += 2) {
+          l = Math.min(l, p[j]);
+          b = Math.max(b, p[j]);
+          u = Math.min(u, p[j + 1]);
+          a = Math.max(a, p[j + 1]);
+        }
+        if (
+          l > (x + 525) * 10 ||
+          b < (x - 525) * 10 ||
+          u > (z + 525) * 10 ||
+          a < (z - 525) * 10
+        )
+          continue;
+        let q = r.slice();
+        q[q.length - 1] = p.map((n) => n / 10);
+        map.set(q[0], q);
+      }
+    return [...map.values()];
+  });
+  raw = [];
+  s.pits = [];
+  for (let r of rows)
+    if (Math.abs(r[0] - x) < 525 && Math.abs(-r[1] - z) < 525)
+      (r[2] === 2 ? s.pits : raw).push(info(r));
+  if (s.sel && Math.hypot(s.sel.x - x, s.sel.z - z) > 350) s.sel = null;
+  if (
+    s.a &&
+    [s.a, s.b].some(
+      (p) => p && Math.max(Math.abs(p.x - x), Math.abs(p.z - z)) > 470,
+    )
+  ) {
+    s.a = s.b = null;
+    s.routes = [];
+    tell("已離開步行分析範圍");
+    if (s.mode === 0) walk();
+  }
+  base(bg, s);
+  v.buildings();
+  refresh();
+  sun();
+  text(
+    "status",
+    (missed ? "部分街廓離線 · " : "") +
+      "街區 " +
+      raw.length.toLocaleString() +
+      " 株 · " +
+      s.bld.length.toLocaleString() +
+      " 棟輪廓",
+  );
+  if (s.mode === 4) pulse();
+  if (s.mode === -1 && !s.sel) $("panel").hidden = true;
+  ready = true;
+}
+function panel(title, h, code = "CANOPY   /   02") {
+  $("panel").hidden = false;
+  $("panel").innerHTML =
+    '<div class="line"><div><div class="eyebrow">' +
+    esc(code) +
+    "</div><h2>" +
+    esc(title) +
+    '</h2></div><button id="dismiss">✕</button></div>' +
+    h;
+  on("dismiss", () => mode(-1));
+  $("panel").scrollTop = 0;
+}
+function stats(pairs) {
+  return (
+    '<div class="stats">' +
+    pairs
+      .map(
+        ([k, v]) =>
+          "<div><small>" + esc(k) + "</small><b>" + esc(v) + "</b></div>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function external(t) {
+  let [a, b] = geo(t),
+    q = a.toFixed(6) + "%2C" + b.toFixed(6),
+    d = 0.0013;
+  return (
+    '<div class="row">' +
+    [
+      [
+        "步行 ↗",
+        "https://www.google.com/maps/dir/?api=1&destination=" +
+          q +
+          "&travelmode=walking",
+      ],
+      [
+        "街景 ↗",
+        "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + q,
+      ],
+      [
+        "國土 3D ↗",
+        "https://3dmaps.nlsc.gov.tw/FrontMap/?lu=" +
+          (a + d) +
+          "," +
+          (b - d) +
+          "&ru=" +
+          (a + d) +
+          "," +
+          (b + d) +
+          "&rd=" +
+          (a - d) +
+          "," +
+          (b + d) +
+          "&ld=" +
+          (a - d) +
+          "," +
+          (b - d),
+      ],
+    ]
+      .map(
+        ([n, u]) =>
+          '<a rel="noopener" target="_blank" href="' + u + '">' + n + "</a>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+async function select(t, fly = false) {
+  if (!t) return;
+  if (s.mode !== 3) mode(-1);
+  if (fly) {
+    v.fly(t, 205, -0.42, 0.83, true);
+    await load(t.x, t.z);
+  }
+  t = s.trees.find((r) => r.id === t.id) || t;
+  s.sel = t;
+  text("mark", t.name);
+  sun();
+  if (s.mode === 3) {
+    action = "";
+    sim();
+    sun();
+    return;
+  }
+  let pit = t.kind === 2;
+  panel(
+    t.name,
+    "<small>" +
+      esc([t.district, t.place, t.note].filter(Boolean).join(" · ")) +
+      "</small>" +
+      stats([
+        [pit ? "周長 m" : "樹高 m", pit || t.valid ? t.height : "待核"],
+        [
+          pit ? "面積 m²" : "胸徑 cm",
+          pit || (t.diam > 0 && t.diam <= 300) ? t.diam : "待核",
+        ],
+        [
+          "50m 內",
+          s.trees.filter((a) => a.id !== t.id && dist(a, t) < 50).length +
+            " 株",
+        ],
+      ]) +
+      external(t) +
+      '<div class="row"><button id="detail">調查紀錄</button>' +
+      (!pit && !t.plan
+        ? '<button id="collect" class="primary">' +
+          (book.has(t.id) ? "★ 已收藏" : "☆ 收藏圖鑑") +
+          "</button>"
+        : "") +
+      "</div>",
+    (pit ? "樹穴" : t.plan ? "模擬" : t.kind ? "公園樹" : "行道樹") +
+      "　" +
+      t.id,
+  );
+  on("collect", () => {
+    if (book.has(t.id)) book.delete(t.id);
+    else book.add(t.id);
+    save("book", [...book]);
+    text("collect", book.has(t.id) ? "★ 已收藏" : "☆ 收藏圖鑑");
+  });
+  on("detail", () =>
+    modal(
+      t.name,
+      '<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' +
+        geo(t).join("%2C") +
+        '">Google Maps ↗</a><p>' +
+        esc(t.id) +
+        "<br>原值　" +
+        t.height +
+        " / " +
+        t.diam +
+        "<br>調查　" +
+        esc(t.survey || "未提供") +
+        "<br>更新　" +
+        esc(t.updated || "未提供") +
+        "<br>WGS84　" +
+        geo(t)
+          .map((n) => n.toFixed(6))
+          .join(", ") +
+        "</p>" +
+        external(t),
+    ),
+  );
+}
+function tap(p, t) {
+  if (!ready) return;
+  if (action) {
+    if (Math.max(Math.abs(p.x - s.cx), Math.abs(p.z - s.cz)) > 465)
+      return tell("請先將位置移至畫面中心附近");
+    if (action === "plant") return plant(p);
+    s[action] = p;
+    action = action === "a" ? "b" : "";
+    walk();
+    sun();
+    return;
+  }
+  if (s.holes) {
+    let pit = s.pits.find((a) => dist(a, p) < 3);
+    if (pit) return select(pit);
+  }
+  if (!t)
+    t = s.trees
+      .filter((a) => dist(a, p) < Math.max(3, a.r))
+      .sort((a, b) => dist(a, p) - dist(b, p))[0];
+  if (t) return select(t);
+  if (s.mode === 3) return tell("請先選擇「點地植樹」或點選樹冠");
+  if (s.mode === 0) return;
+  let b =
+    s.build && s.bld.find((r) => (r[2] || s.guess) && contains(r[3], p.x, p.z));
+  mode(-1);
+  if (b)
+    panel(
+      "建築物輪廓",
+      "<p>OSM Way " +
+        b[0] +
+        "<br>模型高度 " +
+        b[1] +
+        " m · " +
+        ["無高度，以 9 m 示意", "樓層 × 3.2 m", "OSM 高度標記"][b[2]] +
+        "</p>" +
+        external(p),
+      "CITY  /  BUILDING",
+    );
+}
+function mode(i) {
+  if (s.mode === 1 && i !== 1) stopLens();
+  if (i !== 2) {
+    $("leaves").replaceChildren();
+    if (breeze) wind();
+  }
+  s.mode = i;
+  action = "";
+  s.sel = null;
+  $("panel").hidden = true;
+  if (i !== 0) {
+    s.a = s.b = null;
+    s.routes = [];
+  }
+  document
+    .querySelectorAll("nav button")
+    .forEach((b, j) => b.classList.toggle("active", j === i));
+  if (i >= 0) [walk, lens, season, sim, pulse, hunter][i]();
+  if (ready) sun();
+}
+document.querySelector("nav").innerHTML = labels
+  .map(
+    (l, i) =>
+      '<button><svg viewBox="0 0 24 24"><path d="' +
+      paths[i] +
+      '"/></svg>' +
+      l +
+      "</button>",
+  )
+  .join("");
+document
+  .querySelectorAll("nav button")
+  .forEach((b, i) => (b.onclick = () => ready && mode(i)));
+function walk() {
+  panel(
+    "追逐樹蔭",
+    '<div class="row"><button id="a" class="' +
+      (action === "a" ? "active" : "") +
+      '">① 點地選起點</button><button id="b" class="' +
+      (action === "b" ? "active" : "") +
+      '">② 點地選終點</button></div><button id="example">試走大安森林公園 ↗</button><div id="routes"></div><p>取鄰近路網節點，限同一街區。推估樹冠與建物遮蔭，不保證人行道可通行。請依現場標誌行走。</p>',
+    "01　/　SHADOW WALK",
+  );
+  for (let k of ["a", "b"])
+    on(k, () => {
+      action = k;
+      walk();
+      tell("請點地圖選擇" + (k === "a" ? "起點" : "終點"));
+    });
+  on("example", async () => {
+    if (s.sun.y <= 0) {
+      $("time").value = 900;
+      updateTime();
+    }
+    s.a = s.b = null;
+    action = "";
+    let p = { x: innerWidth < 700 ? 491 : 455, z: -180 };
+    v.fly(
+      p,
+      innerWidth < 700
+        ? Math.min(1280, Math.max(790, (565 * innerHeight) / innerWidth))
+        : 600,
+      0,
+      0.035,
+      true,
+    );
+    await load(p.x, p.z);
+    s.a = { x: 310, z: -330 };
+    s.b = { x: 620, z: -30 };
+    sun();
+  });
+  routeResults();
+}
+function routeResults() {
+  if (!$("routes")) return;
+  $("routes").innerHTML =
+    !s.a || !s.b
+      ? "<p>" +
+        (s.a ? "已選起點，請點選終點。" : "選擇起終點或試走範例。") +
+        "</p>"
+      : !s.routes.length
+        ? "<p>" +
+          (s.sun.y <= 0 ? "請切換到白天" : "60 m 內無可連通節點，請重選。") +
+          "</p>"
+        : s.routes
+            .map(
+              (r, i) =>
+                '<div class="row"><button class="' +
+                (s.ri === i ? "active" : "") +
+                '" id="r' +
+                i +
+                '">' +
+                ["最短", "舒適", "樹蔭"][i] +
+                "　" +
+                Math.round(r.length) +
+                " m　" +
+                Math.ceil(r.length / 75) +
+                " 分　遮蔭 " +
+                Math.round(r.cover * 100) +
+                "%</button></div>",
+            )
+            .join("") +
+          "<small>起終點接路距離 " +
+          s.routes[0].offset.map(Math.round).join(" / ") +
+          " m，未計入里程。</small>";
+  s.routes.forEach((r, i) =>
+    on("r" + i, () => {
+      s.ri = i;
+      routeResults();
+      draw();
+    }),
+  );
+}
+function season() {
+  panel(
+    "四季時光機",
+    '<div class="tags">' +
+      Array.from(
+        { length: 12 },
+        (_, i) =>
+          '<button id="m' +
+          i +
+          '" class="' +
+          (+s.date.slice(5, 7) === i + 1 ? "active" : "") +
+          '">' +
+          (i + 1) +
+          " 月</button>",
+      ).join("") +
+      '</div><p>櫻梅、阿勃勒、黃花風鈴木、楓香等依月份切換示意色。日期同步改變太陽高度與樹影，並非即時花況。</p><button id="sound">' +
+      (breeze ? "關閉風聲" : "開啟風聲") +
+      "</button>",
+    "03　/　SEASONS",
+  );
+  seasonFX();
+  for (let i = 0; i < 12; i++)
+    on("m" + i, () => {
+      $("date").value =
+        s.date.slice(0, 4) + "-" + String(i + 1).padStart(2, "0") + "-15";
+      updateTime();
+      season();
+    });
+}
+let plantName = "樟樹",
+  plantHeight = 6;
+function sim() {
+  panel(
+    "植樹模擬",
+    '<div class="row"><select id="species">' +
+      ["樟樹", "榕樹", "楓香", "山櫻花", "阿勃勒"]
+        .map((n) => "<option>" + n + "</option>")
+        .join("") +
+      '</select><input style="width:65px" id="height" type="number" min="1" max="35" value="' +
+      plantHeight +
+      '"> m<button id="plant">點地植樹</button></div><div class="row"><button id="undo">復原</button><button id="reset">重設方案</button></div>' +
+      (s.sel
+        ? "<small>已選 " +
+          esc(s.sel.name) +
+          '</small><div class="row"><button id="replace">套用樹種與高度</button><button id="cut">模擬移除</button></div>'
+        : "<p>點樹冠可換樹或移除。</p>") +
+      '<label>成長情境　<span id="years">' +
+      s.years +
+      '</span> 年後<input id="year" type="range" min="0" max="10" value="' +
+      s.years +
+      '"></label><b id="delta"></b><p>每年統一增高 0.28 m，僅供比較。' +
+      changes.length +
+      ' 項編輯保存在本機，切換模式仍套用。</p><div class="row"><button id="pipeline">管線 GeoJSON</button><button id="export">匯出方案</button></div><input hidden type="file" id="file" accept=".json,.geojson">',
+    "04　/　SIMULATOR",
+  );
+  $("species").value = plantName;
+  $("species").onchange = (e) => (plantName = e.target.value);
+  $("height").onchange = (e) => (plantHeight = clamp(+e.target.value, 1, 35));
+  on("plant", () => {
+    action = "plant";
+    tell("請在地面點選植樹位置");
+  });
+  on("cut", () => commit([...changes, { id: s.sel.id, del: true }]));
+  on("replace", () => plant(s.sel, true));
+  on("undo", () => {
+    if (history.length) commit(history.pop(), false);
+    else commit(changes.slice(0, -1), false);
+  });
+  on("reset", () => {
+    s.years = 0;
+    s.pipes = [];
+    commit([]);
+  });
+  $("year").oninput = (e) => {
+    s.years = +e.target.value;
+    text("years", s.years);
+    refresh();
+    sun();
+  };
+  on("pipeline", () => $("file").click());
+  $("file").onchange = async (e) => {
+    try {
+      let data = JSON.parse(await e.target.files[0].text()),
+        p = [];
+      for (let f of data.features) {
+        let g = f.geometry;
+        if (!g) continue;
+        for (let line of g.type === "LineString"
+          ? [g.coordinates]
+          : g.type === "MultiLineString"
+            ? g.coordinates
+            : []) {
+          if (!line.every(([a, b]) => a > 120 && a < 123 && b > 24 && b < 26))
+            continue;
+          p.push(
+            line.flatMap(([a, b]) => {
+              let v = local(b, a);
+              return [v.x, v.z];
+            }),
+          );
+        }
+      }
+      if (!p.length) throw Error();
+      s.pipes = p;
+      draw();
+      tell("已載入 " + p.length + " 條線，粉紅色為平面投影");
+    } catch {
+      tell("請選 WGS84 GeoJSON 線圖層");
+    }
+  };
+  on("export", () => {
+    let a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify({ years: s.years, changes }, null, 2)], {
+        type: "application/json",
+      }),
+    );
+    a.download = "canopy-plan.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+}
+function commit(list, keep = true) {
+  if (keep) history.push(changes);
+  changes = list;
+  save("plan", changes);
+  s.sel = null;
+  action = "";
+  refresh();
+  sim();
+  sun();
+}
+function plant(p, replace = false) {
+  if (!replace && s.bld.some((b) => contains(b[3], p.x, p.z)))
+    return tell("植樹點位於建物內，請重選");
+  let gap = Math.min(
+    ...s.trees.filter((t) => t.id !== p.id).map((t) => dist(t, p)),
+  );
+  commit([
+    ...changes,
+    {
+      id: replace ? p.id : "P" + Date.now(),
+      x: p.x,
+      z: p.z,
+      kind: 1,
+      plan: true,
+      name: plantName,
+      height: plantHeight,
+      diam: 20,
+      place: "模擬植栽",
+    },
+  ]);
+  let near = false;
+  for (let line of s.pipes)
+    for (let i = 2; i < line.length; i += 2) {
+      let x = line[i - 2],
+        z = line[i - 1],
+        u = line[i] - x,
+        v = line[i + 1] - z,
+        k = clamp(((p.x - x) * u + (p.z - z) * v) / (u * u + v * v || 1), 0, 1);
+      if (Math.hypot(p.x - x - u * k, p.z - z - v * k) < 2) near = true;
+    }
+  tell(
+    (near ? "管線平距小於 2m，請查核。" : "") +
+      (isFinite(gap) ? "最近鄰樹 " + gap.toFixed(1) + "m" : "已加入"),
+  );
+}
+function pulse() {
+  let a = s.trees.filter((t) => dist(t, v.target) < 200),
+    freq = {},
+    old = 0,
+    carbon = 0,
+    n = 0;
+  for (let t of a) {
+    freq[t.name] = (freq[t.name] || 0) + 1;
+    if (
+      !t.plan &&
+      t.survey &&
+      Date.parse(t.survey) < Date.now() - 5 * 365.25 * 86400000
+    )
+      old++;
+    if (t.valid && t.diam > 0 && t.diam <= 300) {
+      carbon += Math.PI * (t.diam / 200) ** 2 * t.h * 0.45 * 0.55 * 0.47;
+      n++;
+    }
+  }
+  let list = Object.entries(freq).sort((a, b) => b[1] - a[1]);
+  panel(
+    "城市森林脈動",
+    stats([
+      ["200m 內", a.length + " 株"],
+      ["名稱", list.length],
+      ["調查逾 5 年", old],
+    ]) +
+      list
+        .slice(0, 5)
+        .map(
+          ([n, k]) =>
+            '<div class="stat"><div class="line">' +
+            esc(n) +
+            "<small>" +
+            k +
+            " 株 · " +
+            ((k * 100) / a.length).toFixed(1) +
+            '%</small></div><div class="bar"><div style="width:' +
+            (k * 100) / a.length +
+            '%"></div></div></div>',
+        )
+        .join("") +
+      "<p>40m 網格由黃至綠表示株數由少至多。拖曳地圖更新中心統計。</p><b>樹幹碳量粗估 " +
+      carbon.toFixed(1) +
+      " t C</b><p>有效 " +
+      n +
+      " 株，幹材積 × 假設密度及碳比例，非碳權或年吸碳量。</p>",
+    "05　/　FOREST PULSE",
+  );
+}
+function seasonTarget() {
+  return ["櫻", "阿勃勒", "榕", "楓香"][
+    Math.floor((+s.date.slice(5, 7) - 1) / 3)
+  ];
+}
+function hunter() {
+  let a = rows.filter((r) => book.has(r[3])).map(info),
+    types = new Set(a.map((t) => t.name)),
+    ds = new Set(a.map((t) => t.district));
+  panel(
+    "樹木獵人",
+    stats([
+      ["收藏", a.length],
+      ["樹種名稱", types.size],
+      ["行政區", ds.size + "/12"],
+    ]) +
+      [
+        ["初見森林", a.length >= 1],
+        ["五木成林", types.size >= 5],
+        ["臺北走透透", ds.size >= 12],
+        ["親子任務 · 找榕樹和樟樹", types.has("榕樹") && types.has("樟樹")],
+        [
+          "本季尋樹 · " + seasonTarget(),
+          a.some((t) => t.name.includes(seasonTarget())),
+        ],
+      ]
+        .map(
+          ([n, b]) =>
+            '<div class="stat">' + (b ? "🏅" : "○") + "　" + n + "</div>",
+        )
+        .join("") +
+      '<p>點選真實樹木，收藏後解鎖。可遠端探索，不代表實地打卡。</p><button id="list">開啟我的圖鑑</button>',
+    "06　/　TREE HUNTER",
+  );
+  on("list", () => search(true));
+  let task = document.createElement("button");
+  task.textContent = "找本季樹種";
+  $("panel").append(task);
+  task.onclick = () => {
+    search();
+    $("query").value = seasonTarget();
+    $("query").oninput();
+  };
+}
+function search(saved = false) {
+  modal(
+    saved ? "收藏圖鑑" : "探索臺北",
+    '<input id="query" placeholder="路名、公園、樹種或編號"><div class="tags">' +
+      ["大安森林公園", "仁愛路四段", "臺北101", "青年公園", "山櫻花"]
+        .map((k, i) => '<button id="poi' + i + '">' + k + "</button>")
+        .join("") +
+      '</div><div id="results"></div>',
+  );
+  let wait;
+  function list() {
+    let q = $("query").value.trim().toUpperCase().split(/\s+/);
+    let a = rows.filter(
+      (r) =>
+        (!saved || book.has(r[3])) &&
+        q.every((k) => (r[3] + D[r[4]] + D[r[5]] + D[r[6]]).includes(k)),
+    );
+    let dist2 = (r) => (r[0] - v.target.x) ** 2 + (-r[1] - v.target.z) ** 2;
+    a.sort((u, v) => dist2(u) - dist2(v));
+    text("results", a.length + " 筆 · 鄰近前 60 筆");
+    for (let r of a.slice(0, 60)) {
+      let t = info(r),
+        b = document.createElement("button");
+      b.innerHTML =
+        esc(t.name + " · " + t.place) + "<small>" + esc(t.id) + "</small>";
+      b.onclick = () => {
+        close();
+        if (t.kind === 2) s.holes = true;
+        mode(-1);
+        select(t, true);
+      };
+      $("results").append(b);
+    }
+  }
+  $("query").oninput = () => {
+    clearTimeout(wait);
+    wait = setTimeout(list, 200);
+  };
+  for (let i = 0; i < 5; i++)
+    on("poi" + i, () => {
+      if (i === 2) {
+        close();
+        mode(-1);
+        let p = local(25.03397, 121.56447);
+        v.fly(p, 980, 0.6, 0.85, true);
+        load(p.x, p.z);
+        return;
+      }
+      $("query").value = $("poi" + i).textContent;
+      list();
+    });
+  if (saved) list();
+  $("query").focus();
+}
+on("search", () => ready && search());
+on("home", () => {
+  if (!ready) return;
+  mode(-1);
+  select(info(rows.find((r) => r[3] === "DA0015001404")), true);
+});
+function locate(cb) {
+  if (!navigator.geolocation) return tell("此裝置無法定位");
+  navigator.geolocation.getCurrentPosition(
+    ({ coords: c }) => cb(local(c.latitude, c.longitude), c.accuracy),
+    () => tell("無法取得位置，請確認定位權限"),
+    { enableHighAccuracy: true, timeout: 10000 },
+  );
+}
+on("where", () =>
+  locate((p, e) => {
+    let best = 400,
+      r;
+    for (let a of rows) {
+      if (a[2] === 2) continue;
+      let d = Math.hypot(a[0] - p.x, -a[1] - p.z);
+      if (d < best) {
+        best = d;
+        r = a;
+      }
+    }
+    if (!r) return tell("400m 內沒有樹籍紀錄");
+    mode(-1);
+    select(info(r), true);
+    tell(
+      "最近樹籍約 " +
+        Math.round(best) +
+        " m · 定位誤差約 " +
+        Math.round(e) +
+        " m",
+    );
+  }),
+);
+let heading = 0,
+  watch,
+  stream,
+  nearby = [],
+  anchor,
+  orientation = false,
+  session = 0;
+function orient(e) {
+  let a =
+    e.webkitCompassHeading ??
+    (e.absolute && e.alpha != null ? 360 - e.alpha : null);
+  if (a == null) return;
+  heading = a;
+  orientation = true;
+  labelsAR();
+}
+function labelsAR() {
+  let dir = (heading + Number($("adjust").value) + 360) % 360;
+  text(
+    "bearing",
+    (orientation ? "羅盤" : "手動方位") + " " + Math.round(dir) + "°",
+  );
+  $("labels").replaceChildren();
+  let count = 0;
+  for (let [t, d, a] of nearby) {
+    let angle = ((a - dir + 540) % 360) - 180;
+    if (Math.abs(angle) > 32) continue;
+    let b = document.createElement("button");
+    b.textContent = t.name + " · " + Math.round(d) + "m";
+    b.style.left = clamp(50 + angle * 1.28, 17, 83) + "%";
+    b.style.top = 12 + count * 10 + "%";
+    b.onclick = () => {
+      stopLens();
+      select(t, true);
+    };
+    $("labels").append(b);
+    if (++count === 6) break;
+  }
+}
+function scan(p, err) {
+  nearby = [];
+  for (let a of rows) {
+    let dx = a[0] - p.x,
+      dz = -a[1] - p.z;
+    if (a[2] === 2 || Math.abs(dx) > 90 || Math.abs(dz) > 90) continue;
+    let d = Math.hypot(dx, dz);
+    if (d < 90) nearby.push([info(a), d, Math.atan2(dx, -dz) / deg]);
+  }
+  nearby.sort((a, b) => a[1] - b[1]);
+  text(
+    "accuracy",
+    (err == null ? "地圖中心預覽" : "定位誤差約 " + Math.round(err) + "m") +
+      " · 周圍 " +
+      nearby.length +
+      " 株 · 方位提示，非精準對位",
+  );
+  labelsAR();
+}
+function stopLens() {
+  session++;
+  stream?.getTracks().forEach((t) => t.stop());
+  stream = null;
+  document.querySelector("video").srcObject = null;
+  if (watch !== undefined) navigator.geolocation.clearWatch(watch);
+  watch = undefined;
+  for (let k of ["deviceorientationabsolute", "deviceorientation"])
+    removeEventListener(k, orient);
+  $("lens").hidden = true;
+}
+on("exit", stopLens);
+$("adjust").oninput = labelsAR;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    stopLens();
+    if (breeze) wind();
+    if (play) $("play").click();
+  }
+});
+function lens() {
+  panel(
+    "森林透視鏡",
+    '<p>直立手機，開啟後鏡頭、定位和方向。顯示前方 90m 內的樹木，可手動校正方向。影像不會上傳。</p><div class="row"><button id="start" class="primary">開啟鏡頭</button><button id="preview">方位預覽</button></div>',
+    "02　/　FOREST LENS",
+  );
+  on("preview", () => {
+    $("lens").hidden = false;
+    heading = 0;
+    orientation = false;
+    scan(v.target, null);
+  });
+  on("start", async () => {
+    let id = ++session;
+    orientation = false;
+    heading = 0;
+    try {
+      if (window.DeviceOrientationEvent?.requestPermission)
+        await DeviceOrientationEvent.requestPermission();
+    } catch {}
+    try {
+      if (id !== session) return;
+      let st = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+      if (id !== session) {
+        st.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      stream = st;
+      document.querySelector("video").srcObject = st;
+      $("lens").hidden = false;
+      text("accuracy", "定位中…");
+      $("labels").replaceChildren();
+      for (let k of ["deviceorientationabsolute", "deviceorientation"])
+        addEventListener(k, orient);
+      watch = navigator.geolocation.watchPosition(
+        ({ coords: c }) => scan(local(c.latitude, c.longitude), c.accuracy),
+        () => text("accuracy", "無法取得位置，請檢查定位權限"),
+        { enableHighAccuracy: true },
+      );
+    } catch {
+      stopLens();
+      tell("無法啟用鏡頭或定位，可使用方位預覽");
+    }
+  });
+}
+on("layers", () => {
+  modal(
+    "圖層與資料品質",
+    [
+      ["build", "三維建物與建物遮蔭"],
+      ["guess", "納入缺值建物（藍灰色 9m）"],
+      ["holes", "樹穴位置（橘框）"],
+    ]
+      .map(
+        ([k, l]) =>
+          '<label><input id="' +
+          k +
+          '" type="checkbox" ' +
+          (s[k] ? "checked" : "") +
+          "> " +
+          l +
+          "</label>",
+      )
+      .join("") +
+      "<p>本區高度標記 " +
+      s.bld.filter((a) => a[2] === 2).length +
+      " 棟 · 樓層推估 " +
+      s.bld.filter((a) => a[2] === 1).length +
+      " 棟 · 缺值 " +
+      s.bld.filter((a) => !a[2]).length +
+      ' 棟。關閉缺值圖層會同步排除其影子。</p><button id="back">回大安森林公園</button>',
+  );
+  for (let k of ["build", "guess", "holes"])
+    $(k).onchange = (e) => {
+      s[k] = e.target.checked;
+      v.buildings();
+      sun();
+    };
+  on("back", () => {
+    close();
+    $("home").click();
+  });
+});
+on("help", () =>
+  modal(
+    "森境臺北 2.0",
+    '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。國土 3D 另開。地圖約 1.05 km 見方，平移自動載入。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
+  ),
+);
+$("content").addEventListener("click", (e) => {
+  if (e.target.id === "clear" && confirm("清空本機收藏？")) {
+    book.clear();
+    save("book", []);
+    close();
+    mode(5);
+  }
+});
+async function boot() {
+  [[D, rows], index] = await Promise.all([
+    get("trees.json"),
+    get("city/index.json"),
+  ]);
+  v = view(s, ground, tap, moved);
+  text("engine", s.gl ? "WebGL 3D" : "2D 相容模式");
+  await load(s.cx, s.cz);
+  let t = s.trees.find((t) => t.id === "DA0015001404");
+  if (t && innerWidth > 880) select(t);
+  if (changes.length) tell("已套用本機植樹方案");
+  if ("serviceWorker" in navigator)
+    navigator.serviceWorker
+      .register("./sw.js")
+      .catch(() => tell("此環境未啟用離線快取"));
+}
+boot().catch((e) => {
+  text("status", "載入失敗，請使用 HTTPS 或 localhost 重新開啟");
+  console.error(e);
+});
+let breeze;
+function wind() {
+  if (breeze) {
+    breeze.close();
+    breeze = null;
+    text("sound", "開啟風聲");
+    return;
+  }
+  let ac = (breeze = new AudioContext()),
+    buffer = ac.createBuffer(1, ac.sampleRate * 5, ac.sampleRate),
+    a = buffer.getChannelData(0);
+  for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+  let source = ac.createBufferSource(),
+    filter = ac.createBiquadFilter(),
+    vol = ac.createGain(),
+    lfo = ac.createOscillator(),
+    depth = ac.createGain();
+  lfo.frequency.value = 0.17;
+  depth.gain.value = 160;
+  filter.frequency.value = 520;
+  vol.gain.value = 0.085;
+  lfo.connect(depth).connect(filter.frequency);
+  source.buffer = buffer;
+  source.loop = true;
+  source.connect(filter).connect(vol).connect(ac.destination);
+  lfo.start();
+  source.start();
+  text("sound", "關閉風聲");
+}
+function seasonFX() {
+  let m = +s.date.slice(5, 7),
+    color =
+      m < 4 ? "#ffcee0" : m < 7 ? "#ffe491" : m < 10 ? "#aad45e" : "#f49357";
+  $("leaves").innerHTML = Array.from(
+    { length: 38 },
+    (_, i) =>
+      '<i style="background:' +
+      color +
+      ";left:" +
+      ((i * 137) % 100) +
+      "%;animation-duration:" +
+      (8 + (i % 9)) +
+      "s;animation-delay:-" +
+      (i % 13) +
+      's"></i>',
+  ).join("");
+  on("sound", wind);
+}

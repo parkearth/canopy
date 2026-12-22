@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#102925" />
+    <title>森境臺北 ・ Taipei Canopy 2.0</title>
+    <link rel="manifest" href="app.webmanifest" />
+    <link rel="apple-touch-icon" href="192.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="scene"></div>
+    <div id="leaves"></div>
+    <div id="vignette"></div>
+    <header>
+      <div class="brand">
+        <img src="192.png" width="42" alt="" />
+        <div>森境臺北<small>TAIPEI CANOPY　02</small></div>
+      </div>
+      <button id="search" class="glass">⌕　搜尋公園、路名或樹種</button>
+      <div class="glass actions">
+        <button id="where" title="定位最近樹木">◎ 定位</button
+        ><button id="home">大安森林公園</button
+        ><button id="help" title="說明">ⓘ</button>
+      </div>
+    </header>
+    <nav class="glass"></nav>
+    <section id="panel" class="glass" hidden></section>
+    <div id="guide"></div>
+    <div id="mark" hidden></div>
+    <aside class="glass">
+      <button id="north" title="朝北">N</button
+      ><button id="zoom" title="放大">＋</button
+      ><button id="out" title="縮小">−</button
+      ><button id="orbit" title="旋轉">↻</button><button id="flat">2D</button
+      ><button id="layers" title="圖層">☷</button>
+    </aside>
+    <section class="glass" id="clock">
+      <div class="line">
+        <b id="sun"></b><input type="date" id="date" aria-label="日期" /><button
+          id="play"
+        >
+          ▷
+        </button>
+      </div>
+      <input
+        type="range"
+        id="time"
+        min="300"
+        max="1140"
+        step="5"
+        value="930"
+        aria-label="臺北時間"
+      />
+      <div class="line minor">
+        <span id="elev"></span><span id="shade"></span>
+      </div>
+    </section>
+    <div id="status" class="glass">載入樹籍與街廓…</div>
+    <footer>
+      <span id="engine"></span> ·
+      <a
+        href="https://data.taipei/dataset/detail?id=7a49d00c-a5ff-4a6b-be9e-aaa6dc1ff7e8"
+        target="_blank"
+        >臺北市工務局公園處</a
+      >
+      ·
+      <a href="https://www.openstreetmap.org/copyright" target="_blank"
+        >© OpenStreetMap contributors</a
+      >
+    </footer>
+    <dialog>
+      <div class="line">
+        <h2 id="title"></h2>
+        <button id="close">✕</button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <section id="lens" hidden>
+      <video muted playsinline autoplay></video>
+      <div id="labels"></div>
+      <section class="glass">
+        <b id="bearing"></b><button id="exit">離開鏡頭</button>
+        <p id="accuracy"></p>
+        <label
+          >校正方向
+          <input type="range" min="-180" max="180" value="0" id="adjust"
+        /></label>
+      </section>
+    </section>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
