@@ -190,3 +190,14 @@ const scaleBar = () => {
 };
 scaleBar();
 addEventListener("resize", scaleBar);
+document.addEventListener(
+  "pointermove",
+  (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const r = b.getBoundingClientRect();
+    b.style.setProperty("--mx", (100 * (e.clientX - r.left)) / r.width + "%");
+    b.style.setProperty("--my", (100 * (e.clientY - r.top)) / r.height + "%");
+  },
+  { passive: true },
+);

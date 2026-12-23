@@ -679,18 +679,253 @@ function snake(p, root, fine) {
     geometry.computeVertexNormals();
   };
 }
+function quadruped(p, root, fine) {
+  const [fur, dark] = p.colors,
+    id = p.id - 73,
+    pang = id === 1,
+    sq = id === 2,
+    deer = id === 5,
+    hog = id === 6,
+    civet = id === 7,
+    cream = "#ecdfbf",
+    ink = "#211c1c",
+    height = deer ? 0.69 : pang ? 0.28 : hog ? 0.49 : 0.35,
+    depth = deer ? 0.2 : pang ? 0.29 : hog ? 0.31 : 0.177,
+    width = hog || pang ? 0.235 : 0.16,
+    torso = node(root, 0, height),
+    body = batch(torso, fine),
+    legs = [];
+  body(fur, 0, 0, 0, 0.54, depth, width);
+  if (sq) body(dark, 0.05, -0.076, 0, 0.41, 0.135, 0.148);
+  if (pang) {
+    const n = fine ? 15 : 8;
+    for (let i = 1; i < n; i++)
+      for (let j = -4; j <= 4; j++) {
+        const u = ((i + (j % 2) * 0.32) / n) * Math.PI,
+          v = j * 0.347;
+        body(
+          (i + j) % 3 ? fur : dark,
+          0.535 * Math.cos(u),
+          0.29 * Math.sin(u) * Math.cos(v),
+          0.239 * Math.sin(u) * Math.sin(v),
+          0.096,
+          0.035,
+          0.06,
+          0.27 * Math.cos(v) + 0.48 * Math.cos(u),
+          0,
+          0.32,
+          v,
+        );
+      }
+  }
+  if (hog) {
+    body(fur, 0.24, 0.044, 0, 0.33, 0.33, 0.246);
+    for (let i = 0; i < 19; i++)
+      body(
+        dark,
+        0.38 - i * 0.034,
+        0.303 - i * 0.003,
+        0,
+        0.026,
+        0.112,
+        0.036,
+        0.56,
+      );
+  }
+  if (deer) body(fur, 0.394, 0.154, 0, 0.311, 0.133, 0.124, 1.02);
+  const head = node(
+      torso,
+      deer ? 0.55 : 0.46,
+      deer ? 0.38 : hog ? 0.02 : pang ? -0.045 : 0.066,
+    ),
+    face = batch(head, fine),
+    nose = sq ? 0.163 : hog ? 0.34 : 0.274;
+  face(
+    fur,
+    0,
+    0,
+    0,
+    hog ? 0.225 : 0.167,
+    pang ? 0.102 : 0.151,
+    pang ? 0.09 : 0.14,
+  );
+  face(
+    pang ? dark : fur,
+    nose * 0.5,
+    -0.052,
+    0,
+    nose * 0.57,
+    0.08,
+    hog ? 0.099 : 0.075,
+    -0.18,
+    0,
+    -0.38,
+  );
+  face(
+    hog ? "#865b53" : ink,
+    nose,
+    -0.094,
+    0,
+    0.032,
+    hog ? 0.06 : 0.023,
+    hog ? 0.076 : 0.031,
+  );
+  for (const side of [-1, 1]) {
+    if (!pang)
+      face(
+        fur,
+        -0.045,
+        0.126,
+        side * 0.099,
+        0.051,
+        deer ? 0.149 : 0.068,
+        0.039,
+        0.51,
+        0,
+        -0.23,
+        side * 0.32,
+      );
+    if ([0, 3, 7].includes(id))
+      face(
+        dark,
+        0.073,
+        0.017,
+        side * 0.098,
+        0.107,
+        0.057,
+        0.038,
+        -0.23,
+        side * 0.38,
+      );
+    if (id === 4 || id === 3 || id === 0)
+      face(cream, -0.012, -0.051, side * 0.12, 0.11, 0.028, 0.023, -0.17);
+    if (deer) face(dark, 0.08, 0.087, side * 0.072, 0.084, 0.019, 0.025, -0.68);
+    if (civet)
+      for (let j = 0; j < 3; j++)
+        for (let k = 0; k < 8; k++) {
+          let x = k * 0.102 - 0.364 + 0.028 * (j % 2),
+            y = j * 0.073 - 0.064;
+          body(
+            dark,
+            x,
+            y,
+            side * width * Math.sqrt(1 - (x / 0.54) ** 2 - (y / depth) ** 2),
+            0.028,
+            0.022,
+            0.013,
+          );
+        }
+    const ez = side * (pang ? 0.076 : 0.121);
+    face(ink, 0.091, 0.026, ez, 0.026, 0.028, 0.019);
+    if (fine)
+      face("#fff", 0.105, 0.037, ez + side * 0.014, 0.006, 0.006, 0.005);
+    for (const end of [-1, 1]) {
+      const limb = node(root, end * 0.307, height, side * width * 0.64),
+        leg = batch(limb, fine),
+        r = deer ? 0.04 : hog ? 0.086 : 0.06;
+      leg(
+        fur,
+        0,
+        -height * 0.234,
+        0,
+        r * 1.42,
+        height * 0.36,
+        r * 1.13,
+        0.12 * end,
+      );
+      leg(
+        deer || pang ? fur : ink,
+        0,
+        -height * 0.705,
+        0,
+        r * 0.78,
+        height * 0.237,
+        r * 0.78,
+        -0.12 * end,
+      );
+      leg(ink, 0.035, -height + 0.038, 0, r * 1.31, 0.039, r);
+      leg.build();
+      legs.push([limb, side * end]);
+    }
+  }
+  if (id === 0 || id === 3) {
+    face(cream, 0.075, 0.105, 0, 0.118, 0.026, 0.028, -0.57);
+    face(cream, 0.183, 0.029, 0, 0.101, 0.025, 0.021, -0.44);
+  }
+  if (civet)
+    for (const j of [-1, 0, 1])
+      body(dark, 0, 0.146 - Math.abs(j) * 0.014, j * 0.075, 0.46, 0.04, 0.023);
+  const tail = node(torso, -0.413, 0.038),
+    brush = batch(tail, fine),
+    length = [0.96, 0.87, 0.86, 0.43, 0.77, 0.19, 0.22, 0.94][id];
+  for (let i = 0; i < 16; i++) {
+    const u = i / 15,
+      r = sq
+        ? 0.065 + 0.088 * Math.sin(u * 3)
+        : pang
+          ? 0.176 * (1 - u) + 0.015
+          : hog
+            ? 0.016
+            : 0.074 * (1 - 0.56 * u);
+    brush(
+      civet
+        ? i % 4 < 2
+          ? dark
+          : cream
+        : pang
+          ? i % 2
+            ? fur
+            : dark
+          : id === 0 && u > 0.57
+            ? dark
+            : fur,
+      sq ? -0.346 * Math.sin(3.74 * u) : -u * length,
+      sq
+        ? 0.73 * u
+        : deer
+          ? 0.08 * u
+          : pang
+            ? -0.23 * u
+            : -0.186 * Math.sin(u * 2),
+      0,
+      length * 0.078 + r * 0.43,
+      r,
+      r,
+    );
+  }
+  body.build();
+  face.build();
+  brush.build();
+  return (t, fly, pace = 0.65) => {
+    const step = t * (sq ? 9 : pang ? 3.8 : 5.6),
+      amp = Math.min(1, pace * 1.5);
+    for (const [limb, k] of legs)
+      limb.rotation.z = k * amp * 0.4 * Math.sin(step);
+    torso.position.y =
+      height + 0.012 * Math.sin(2 * t) + 0.016 * amp * Math.abs(Math.sin(step));
+    head.rotation.z =
+      -0.134 +
+      0.12 * Math.cos(t * 2.1) -
+      0.21 * Math.max(0, Math.sin(t * 0.78));
+    head.rotation.y = 0.19 * Math.sin(1.48 * t);
+    tail.rotation.y = (pang ? 0.094 : 0.31) * Math.sin(t * 1.9);
+    tail.rotation.z = sq ? 0.18 * Math.sin(t * 3) : 0;
+  };
+}
 export function specimen(name, fine = false) {
   const p = catalog[name],
     root = new T.Group();
   if (!p) throw Error(name);
   root.name = name;
   const motion =
-    p.mode === "crawl"
-      ? turtle(p, root, fine)
-      : p.mode === "slither"
-        ? snake(p, root, fine)
-        : bird(p, root, fine);
-  if (fine)
+    p.mode === "mammal"
+      ? quadruped(p, root, fine)
+      : p.mode === "crawl"
+        ? turtle(p, root, fine)
+        : p.mode === "slither"
+          ? snake(p, root, fine)
+          : bird(p, root, fine);
+  if (fine && p.mode !== "mammal")
     root.traverse((m) => {
       if (m.isMesh) m.material = detailed(p);
     });

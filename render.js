@@ -46,7 +46,11 @@ export function view(s, ground, tap, moved) {
     lightTexture,
     lastRatio = 1,
     dragging = false;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let windFrame = 0;
   const uniforms = {
+    uWind: { value: 0 },
+    uPhase: { value: 0 },
     uLamp: { value: null },
     uNight: { value: 0 },
     uDusk: { value: 0 },
@@ -672,6 +676,33 @@ export function view(s, ground, tap, moved) {
       target.copy(controls.target);
     }
     const modalOpen = document.querySelector("dialog").open;
+    if (
+      gl &&
+      !document.hidden &&
+      !modalOpen &&
+      time - windFrame > (mobile ? 66 : 43)
+    ) {
+      const t = time * 0.001,
+        phase = (t + 1.2 + 1.4 * Math.sin(0.29 * t)) % 12;
+      const breeze =
+        s.breeze &&
+        !reduced.matches &&
+        !dragging &&
+        !flight &&
+        len < 410 &&
+        phase < 3.6
+          ? Math.sin((phase * Math.PI) / 3.6) ** 2 *
+            Math.min(1, (410 - len) / 100)
+          : 0;
+      if (breeze > 0.015 || uniforms.uWind.value) {
+        uniforms.uWind.value =
+          (breeze > 0.015 ? breeze : 0) *
+          clamp(0.65 + (s.weather?.wind_speed_10m ?? 10) * 0.035, 0.65, 1.25);
+        uniforms.uPhase.value = t * 2.36;
+        dirty = true;
+      }
+      windFrame = time;
+    }
     if (!dirty) {
       if (
         gl &&

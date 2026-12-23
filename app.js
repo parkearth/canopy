@@ -1,3 +1,5 @@
+import { references } from "./ecology.js";
+const mammals = references(region);
 import { species } from "./botany.js";
 import { library, card, describe } from "./folio.js";
 import {
@@ -43,6 +45,7 @@ const s = {
   build: true,
   guess: true,
   holes: false,
+  breeze: localStorage.getItem("canopyWind") !== "off",
   bld: [],
   land: [],
   roads: [],
@@ -779,6 +782,9 @@ async function select(t, fly = false) {
         ],
       ]) +
       external(t) +
+      (!pit
+        ? '<div class="row"><button id="treeWild">樹旁動物調查 · 250 m</button></div>'
+        : "") +
       '<div class="row"><button id="detail" hidden>紀錄</button>' +
       (s.gl && !pit ? '<button id="focus">近看</button>' : "") +
       (!pit && !t.plan
@@ -793,6 +799,7 @@ async function select(t, fly = false) {
   );
   if (!pit && !card(t, +s.date.slice(5, 7), modal))
     $("portrait").textContent = "樹籍名稱待核，暫無成樹示意。";
+  on("treeWild", () => wildIndex(t));
   on("focus", () => {
     v.inspect(t);
     clearCard();
@@ -1291,35 +1298,46 @@ function animalCard(a) {
   s.observation = a;
   const [n, k, date, count, method, uncert, time] = a.rows[a.index],
     family = ["snake", "turtle"].includes(k) ? "爬蟲綱" : "鳥綱";
-  panel(
-    n,
-    '<div class="obs">' +
-      family +
-      "　·　" +
-      esc(method) +
-      "　·　不準度 " +
-      esc(uncert || "未載") +
-      "</div>" +
-      stats([
-        ["調查日期", date.slice(4, 6) + "/" + date.slice(6)],
-        ["數量", count],
-        ["同點紀錄", a.rows.length],
-      ]) +
-      '<button class="primary" id="watchAnimal">◉　3D 觀察　·　' +
-      actions[catalog[n].mode] +
-      '</button><div class="row"><button id="prevAnimal">‹ 上一筆</button><button id="allAnimal">全市圖鑑</button><button id="nextAnimal">下一筆 ›</button></div>' +
-      "<p>2024 年調查紀錄 " +
-      (a.index + 1) +
-      " / " +
-      a.rows.length +
-      " · 動態路徑為模擬，非即時位置。</p>" +
-      '<div id="portrait"></div>' +
-      external(a) +
-      '<div class="row"><a href="https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=' +
-      encodeURIComponent(n) +
-      '" target="_blank" rel="noopener">物種影像 ↗</a><a target="_blank" rel="noopener" href="https://data.taipei/dataset/detail?id=084c5d95-7e9f-49ad-8ab9-d741a9564189">臺北市動保處 ↗</a></div>',
-    "WILDLIFE  /  2024",
-  );
+  if (a.area)
+    panel(
+      n,
+      `<div class="obs">哺乳類　·　${a.district}　·　${a.area}</div>
+ <p>${catalog[n].field}</p><button class="primary" id="watchAnimal">3D 觀察　·　四足行走與嗅探</button>
+ <div class="row"><button id="prevAnimal">‹ 上一種</button><button id="allAnimal">全市圖鑑</button><button id="nextAnimal">下一種 ›</button></div>
+ <p>自動相機監測報導 · ${a.publication} 發布。僅示意區域，模型位置與動作為模擬，本圖不標示相機位置、觀測日期或數量。</p>
+ <div class="row"><a target="_blank" rel="noopener" href="${a.url}">查閱市府原文 ↗</a></div>`,
+      "MAMMALIA　/　區域示意",
+    );
+  else
+    panel(
+      n,
+      '<div class="obs">' +
+        family +
+        "　·　" +
+        esc(method) +
+        "　·　不準度 " +
+        esc(uncert || "未載") +
+        "</div>" +
+        stats([
+          ["調查日期", date.slice(4, 6) + "/" + date.slice(6)],
+          ["數量", count],
+          ["同點紀錄", a.rows.length],
+        ]) +
+        '<button class="primary" id="watchAnimal">◉　3D 觀察　·　' +
+        actions[catalog[n].mode] +
+        '</button><div class="row"><button id="prevAnimal">‹ 上一筆</button><button id="allAnimal">全市圖鑑</button><button id="nextAnimal">下一筆 ›</button></div>' +
+        "<p>2024 年調查紀錄 " +
+        (a.index + 1) +
+        " / " +
+        a.rows.length +
+        " · 動態路徑為模擬，非即時位置。</p>" +
+        '<div id="portrait"></div>' +
+        external(a) +
+        '<div class="row"><a href="https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=' +
+        encodeURIComponent(n) +
+        '" target="_blank" rel="noopener">物種影像 ↗</a><a target="_blank" rel="noopener" href="https://data.taipei/dataset/detail?id=084c5d95-7e9f-49ad-8ab9-d741a9564189">臺北市動保處 ↗</a></div>',
+      "WILDLIFE  /  2024",
+    );
   for (const [id, d] of [
     ["prevAnimal", -1],
     ["nextAnimal", 1],
@@ -1331,104 +1349,155 @@ function animalCard(a) {
     });
   }
   on("watchAnimal", () => showcase(n, modal));
-  portrait(n, modal, true);
+  if (!a.area) {
+    portrait(n, modal, true);
+    const nearby = s.trees
+      .filter((t) => t.kind !== 2 && dist(t, a) <= 250)
+      .sort((x, y) => dist(x, a) - dist(y, a));
+    if (nearby.length) {
+      const b = document.createElement("button");
+      b.textContent =
+        "調查點旁的樹 · " +
+        nearby[0].name +
+        "　" +
+        Math.round(dist(a, nearby[0])) +
+        " m";
+      b.onclick = () => select(nearby[0], true);
+      $("panel").append(b);
+    }
+  }
   on("allAnimal", wildIndex);
   v.draw();
 }
-async function wildIndex() {
+async function wildIndex(anchor = null) {
+  if (!ready) return tell("正在載入行政區");
+  await s.faunaReady;
+  const near = Number.isFinite(anchor?.x) && !anchor?.target;
+  let localOnly = false,
+    sites;
   try {
     const global = await get("zones/animals.json");
-    s.allSites = [...s.sites, ...global.filter((a) => a.zone !== zone.id)];
+    sites = [
+      ...s.sites,
+      ...[...global, ...mammals].filter((a) => a.zone !== zone.id),
+    ];
   } catch {
-    s.allSites = s.sites;
+    localOnly = true;
+    sites = [...s.sites, ...mammals.filter((a) => a.zone !== zone.id)];
   }
-
-  modal(
-    "動物圖鑑 · 2024",
-    '<input id="query" placeholder="搜尋動物，例如五色鳥、斑龜"><p>臺北市動保處調查 · 依距離排序，點選紀錄飛往該點。小型動物與魚類已篩除。</p><div id="results"></div>',
-  );
-  const items = s.allSites
-    .flatMap((a) => a.rows.map((r, i) => ({ a, r, i, d: dist(a, v.target) })))
+  const items = sites
+    .flatMap((a) =>
+      a.rows.map((r, i) => ({
+        a,
+        r,
+        i,
+        d: dist(a, near ? anchor : v.target),
+        district: a.district || zones[a.zone - 1].name,
+      })),
+    )
+    .filter((o) => !near || (!o.a.area && o.d <= 250))
     .sort((a, b) => a.d - b.d);
+  modal(
+    near ? "樹旁 250 m · 動物調查" : "動物圖鑑",
+    '<input id="query" aria-label="搜尋圖鑑" placeholder="輸入行政區、物種或區域"><p>' +
+      (localOnly ? "全市索引未載入，僅顯示本區調查與補充資料。" : "") +
+      (near
+        ? '僅計入 2024 年調查點，無法證明棲息於這株樹。<button id="entire">全市圖鑑</button>'
+        : "鳥類、爬蟲類取自 2024 年調查。哺乳類來自市府相機監測報導，僅標示概略區域。") +
+      '</p><div id="results"></div>',
+  );
+  on("entire", () => wildIndex());
+  const norm = (t) => t.replaceAll("台", "臺"),
+    kinds = { mammal: "哺乳類", turtle: "爬蟲類", snake: "爬蟲類" };
+  const category = (o) => kinds[o.r[1]] || "鳥類";
   function list() {
-    const q = $("query").value.trim().replaceAll("台", "臺"),
-      rows = items.filter((o) => o.r[0].replaceAll("台", "臺").includes(q)),
+    const q = norm($("query").value.trim()),
+      rows = items.filter((o) =>
+        q
+          .split(/\s+/)
+          .every((w) =>
+            norm(
+              [category(o), o.district, o.r[0], o.a.area || ""].join(" "),
+            ).includes(w),
+          ),
+      ),
       box = $("results");
-    box.textContent =
-      rows.length + " 筆 · " + new Set(rows.map((o) => o.r[0])).size + " 種";
-    const kinds = {
-      bird: "一般鳥類",
-      egret: "鷺科與涉禽",
-      duck: "雁鴨與水鳥",
-      hawk: "猛禽",
-      turtle: "龜類",
-      snake: "蛇類",
-    };
-    for (const [code, title] of Object.entries(kinds)) {
-      const group = rows.filter((o) => o.r[1] === code);
-      if (!group.length) continue;
-      const body = document.createElement("details");
-      body.className = "group32";
-      body.innerHTML =
-        "<summary>" +
-        title +
-        "　" +
-        new Set(group.map((o) => o.r[0])).size +
-        " 種 · " +
-        group.length +
-        " 筆</summary>";
-      box.append(body);
-      let offset = 0;
-      function more() {
-        for (const { a, r, i, d } of group.slice(offset, offset + 30)) {
-          const b = document.createElement("button");
-          b.innerHTML =
-            esc(r[0]) +
-            " · " +
-            zones[a.zone - 1].name +
-            " · " +
-            r[3] +
-            " 隻<small>" +
-            r[2] +
-            "　距視心 " +
-            Math.round(d) +
-            " m</small>";
-          b.onclick = async () => {
-            close();
-            if (a.zone !== zone.id)
-              return cross(zones[a.zone - 1], a, false, {
-                animal: a.num,
-                row: i,
-              });
-            mode(-1);
-            s.wild = true;
-            a.index = i;
-            s.sites = [a, ...s.sites.filter((t) => t !== a)];
-            v.fly(a, 130, -0.35, 0.78, true);
-            await load(a.x, a.z);
-            animalCard(a);
-          };
-          body.append(b);
-        }
-        offset += 30;
-        if (group.length > offset) {
-          const b = document.createElement("button");
-          b.textContent = "更多紀錄";
-          b.onclick = () => {
-            b.remove();
-            more();
-          };
-          body.append(b);
-        }
+    box.textContent = rows.length
+      ? new Set(rows.map((o) => o.r[0])).size + " 種 · " + rows.length + " 筆"
+      : "查無符合的紀錄";
+    function group(parent, subset, level) {
+      const groups = new Map();
+      for (const o of subset) {
+        const key = [category(o), o.district, o.r[0]][level];
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(o);
       }
-      body.ontoggle = () => {
-        if (body.open && !offset) more();
-      };
-      if (q) {
-        body.open = true;
-        more();
+      for (const [key, part] of groups) {
+        const branch = document.createElement("details"),
+          label = document.createElement("summary");
+        branch.className = "group32 level" + level;
+        label.textContent =
+          key +
+          "　" +
+          (level === 2
+            ? part.length + " 筆"
+            : new Set(part.map((o) => o.r[0])).size + " 種");
+        branch.append(label);
+        parent.append(branch);
+        function fill() {
+          if (branch.children.length > 1) return;
+          if (level < 2) return group(branch, part, level + 1);
+          for (const { a, r, i, d } of part) {
+            const b = document.createElement("button"),
+              small = document.createElement("small");
+            const [lat, lon] = geo(a);
+            b.textContent = a.area
+              ? a.area + " · 區域示意"
+              : lat.toFixed(4) + "° N　" + lon.toFixed(4) + "° E";
+            small.textContent = a.area
+              ? "市府發布 " + a.publication
+              : r[2] +
+                " · " +
+                r[3] +
+                " 隻 · 距" +
+                (near ? "樹木" : "視心") +
+                " " +
+                Math.round(d) +
+                " m";
+            b.append(small);
+            branch.append(b);
+            b.onclick = async () => {
+              close();
+              if (a.zone !== zone.id)
+                return cross(zones[a.zone - 1], a, false, {
+                  animal: a.num,
+                  row: i,
+                });
+              mode(-1);
+              s.wild = true;
+              a.index = i;
+              s.sites = [a, ...s.sites.filter((t) => t !== a)];
+              v.fly(a, 130, -0.35, 0.78, true);
+              await load(a.x, a.z);
+              animalCard(a);
+            };
+          }
+        }
+        branch.ontoggle = () => {
+          if (branch.open) fill();
+        };
+        if (
+          q &&
+          (level < 2 ||
+            rows.length < 100 ||
+            part.some((o) => norm(o.r[0]) === q))
+        ) {
+          branch.open = true;
+          fill();
+        }
       }
     }
+    group(box, rows, 0);
   }
   $("query").oninput = list;
   list();
@@ -1677,14 +1746,15 @@ on("layers", () => {
     [
       ["official", "優先串流都發局 2025 白模"],
       ["lights", "路燈與夜間光照"],
-      ["wild", "2024 動物調查點與動態模型"],
+      ["wild", "動物調查與監測區域"],
+      ["breeze", "自然風 · 樹冠輕搖（尊重系統減少動態設定）"],
       ["build", "三維建物與建物遮蔭"],
       ["guess", "納入缺值建物（藍灰色 9m）"],
       ["holes", "樹穴位置（橘框）"],
     ]
       .map(
         ([k, l]) =>
-          '<label><input id="' +
+          '<label><input id="layer-' +
           k +
           '" type="checkbox" ' +
           (s[k] ? "checked" : "") +
@@ -1703,9 +1773,22 @@ on("layers", () => {
       s.localBld.filter((a) => !a[2]).length +
       ' 棟。關閉缺值圖層會同步排除其影子。</p><button id="lookWall">近看附近外牆</button><button id="back">回本區公園</button>',
   );
-  for (let k of ["build", "guess", "holes", "official", "lights", "wild"])
-    $(k).onchange = (e) => {
+  for (let k of [
+    "build",
+    "guess",
+    "holes",
+    "official",
+    "lights",
+    "wild",
+    "breeze",
+  ])
+    $("layer-" + k).onchange = (e) => {
       s[k] = e.target.checked;
+      if (k === "breeze") {
+        v.draw();
+        localStorage.setItem("canopyWind", s.breeze ? "on" : "off");
+        return;
+      }
       if (k === "build" || k === "official") {
         s.bld = s.localBld;
         models(token);
@@ -1738,8 +1821,8 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 3.2.1",
-    '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇四項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。步行與街景可在原頁操作。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。街景精細範圍約 1.05 km 見方。點全區可看行政區總覽。區界由國土測繪中心提供，門牌來自臺北市民政局。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
+    "森境臺北 3.3.0",
+    '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇四項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。步行與街景可在原頁操作。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。街景精細範圍約 1.05 km 見方。點全區可看行政區總覽。區界由國土測繪中心提供，門牌來自臺北市民政局。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭按樹冠形狀、季節葉量估算，重疊處累積遮光，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );
 $("content").addEventListener("click", (e) => {
@@ -1772,7 +1855,7 @@ async function boot() {
     get(path + "city/index.json"),
   ]);
   s.wild = true;
-  s.sites = [];
+  s.sites = mammals.filter((a) => a.zone === zone.id);
   s.allSites = [];
   if (query.has("pin")) {
     s.pin = startPoint;
@@ -1822,7 +1905,7 @@ async function boot() {
     $("query").oninput();
   }
 
-  get(path + "fauna.json")
+  s.faunaReady = get(path + "fauna.json")
     .then((a) => {
       s.sites = a.map(([x, z, rows], num) => ({
         x,
@@ -1832,9 +1915,10 @@ async function boot() {
         zone: zone.id,
         num,
       }));
+      s.sites.push(...mammals.filter((a) => a.zone === zone.id));
       s.allSites = s.sites;
       if (query.has("animal")) {
-        const site = s.sites[+query.get("animal")];
+        const site = s.sites.find((a) => a.num === +query.get("animal"));
         if (site && site.rows[+query.get("row")]) {
           site.index = +query.get("row");
           s.sites = [site, ...s.sites.filter((t) => t !== site)];
@@ -2018,7 +2102,7 @@ function cross(d, p, back = false, extra = {}) {
 document.addEventListener(
   "pointermove",
   (e) => {
-    const b = e.target.closest(".orb,nav button,aside button,#districtBar>*");
+    const b = e.target.closest("button, .row a, #districtBar>*");
     if (!b) return;
     const r = b.getBoundingClientRect();
     b.style.setProperty("--mx", ((e.clientX - r.left) / r.width) * 100 + "%");

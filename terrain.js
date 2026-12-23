@@ -93,11 +93,14 @@ export function mask(c, s, trees = s.trees) {
   }
   for (let t of trees) {
     if (!t.valid) continue;
+    const density = clamp(t.ph?.density ?? 0.88, 0, 1);
+    const scale = t.shade ?? 1;
+    c.globalAlpha = 0.32 + 0.65 * density;
     c.beginPath();
     c.ellipse(
-      t.x + dx * t.h * (t.cy ?? 0.75),
-      t.z + dz * t.h * (t.cy ?? 0.75),
-      t.r * (t.shade ?? 1) * Math.sqrt(1 + dx * dx + dz * dz),
+      t.x + dx * t.h * (t.cy ?? 0.68),
+      t.z + dz * t.h * (t.cy ?? 0.68),
+      scale * Math.hypot(t.r, t.h * (t.ry ?? 0.34) * Math.hypot(dx, dz)),
       t.r * (t.shade ?? 1),
       Math.atan2(dz, dx),
       0,
@@ -105,20 +108,22 @@ export function mask(c, s, trees = s.trees) {
     );
     c.fill();
   }
+  c.globalAlpha = 1;
 }
+const buffers = new WeakMap();
 export function sampler(c, s) {
-  const pixels = new Uint8Array(N * N);
+  const pixels = buffers.get(c) || new Uint8Array(N * N);
+  buffers.set(c, pixels);
   {
     const rgba = c.getImageData(0, 0, N, N).data;
-    for (let i = 0; i < pixels.length; i++)
-      pixels[i] = +(rgba[4 * i + 3] >= 128);
+    for (let i = 0; i < pixels.length; i++) pixels[i] = rgba[4 * i + 3];
   }
   let ox = s.cx,
     oz = s.cz;
   return (x, z) => {
     let a = Math.floor((x - ox) * 2 + N / 2),
       b = Math.floor((z - oz) * 2 + N / 2);
-    return a < 0 || a >= N || b < 0 || b >= N ? 0 : pixels[b * N + a];
+    return a < 0 || a >= N || b < 0 || b >= N ? 0 : pixels[b * N + a] / 255;
   };
 }
 export function coverage(sample, p, r = 75) {

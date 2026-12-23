@@ -1,0 +1,189 @@
+/* Liquid alloy controls. Keep map markers and drawings uncoated. */
+body header img[src*="canopy330"] {
+  background: white;
+  object-fit: contain;
+  border-radius: 26%;
+  box-shadow: 0 1px 4px #153c4821;
+}
+body:is(.walk, body)
+  :is(
+    #dock,
+    #panel,
+    dialog,
+    #clock,
+    #camera,
+    #explore,
+    header,
+    #overview,
+    #districtBar,
+    #lens,
+    #quick,
+    .intro,
+    .atlas,
+    #list,
+    #content,
+    #results,
+    #hits,
+    #edges
+  )
+  :is(button, .row a, #districtBar > a, #overview a):not(
+    :where(#wild button, #labels button)
+  ) {
+  --shine: radial-gradient(
+    ellipse 60% 105% at var(--mx, 25%) var(--my, -9%),
+    #ffffffed,
+    transparent 80%
+  );
+  --alloy:
+    linear-gradient(
+      117deg,
+      #94adb72b,
+      transparent 14%,
+      #fff8 28%,
+      transparent 52%,
+      #648c9f20 73%,
+      #fff8 92%
+    ),
+    linear-gradient(
+      172deg,
+      #fff,
+      #f3fbff 32%,
+      #c1d3dc 54%,
+      #e6f1f5 76%,
+      #fafefe
+    );
+  background: var(--shine), var(--alloy) !important;
+  color: #10384a !important;
+  border: 1px solid #99b4c1 !important;
+  box-shadow:
+    inset 0 1.5px 1px #fff,
+    inset 0 -1.5px 2px #6987927a,
+    inset 1px 0 2px white,
+    0 2px 4px #13374b1c !important;
+  text-shadow: 0 1px #ffffff90 !important;
+  transition:
+    box-shadow 0.14s,
+    filter 0.14s;
+}
+body:is(body, .walk)
+  :is(
+    #list,
+    #dock,
+    #panel,
+    dialog,
+    #clock,
+    #camera,
+    #explore,
+    header,
+    #overview,
+    #districtBar,
+    #lens,
+    #quick,
+    .intro,
+    .atlas,
+    #content
+  )
+  :is(button, #go):is(
+    #go,
+    .active,
+    .primary,
+    #watchAnimal,
+    #changeZone,
+    #near,
+    #across,
+    [aria-pressed="true"],
+    [aria-expanded="true"],
+    form button
+  ) {
+  --shine: radial-gradient(
+    ellipse 60% 80% at var(--mx, 28%) var(--my, -22%),
+    #c6fff780,
+    transparent
+  );
+  --alloy:
+    linear-gradient(
+      115deg,
+      transparent,
+      #6bc2c541 27%,
+      transparent 48%,
+      #032b3554 73%,
+      transparent
+    ),
+    linear-gradient(
+      172deg,
+      #479399,
+      #135664 38%,
+      #093947 57%,
+      #25747b 91%,
+      #64a3a9
+    );
+  color: #fff !important;
+  border-color: #155261 !important;
+  text-shadow: 0 1px #072e42 !important;
+  box-shadow:
+    inset 0 1px 2px #e7ffff99,
+    inset 0 -1px 2px #001d2e77,
+    0 3px 7px #163c4a2c !important;
+}
+body #list button[aria-pressed="true"] span {
+  color: #eafaff;
+}
+body button:active {
+  filter: brightness(0.93);
+}
+body button:focus-visible,
+body summary:focus-visible {
+  outline: 3px solid #128995;
+  outline-offset: 2px;
+}
+body.walk #dock {
+  background: linear-gradient(#f9fcffea, #afc7d2da);
+  gap: 6px;
+  border: 1px solid #fff9;
+}
+body.walk #dock button.orb {
+  border-radius: 50%;
+  width: 58px;
+  height: 58px;
+}
+body.walk #results .group32 {
+  margin: 8px 0;
+  border-radius: 13px;
+  overflow: hidden;
+  background: #f1f7fa;
+  border: 1px solid #d3e3e8;
+}
+body.walk #results .group32 .group32 {
+  margin: 4px 5px 6px 12px;
+  background: white;
+}
+body.walk #results .group32 .level2 {
+  background: #f5faf9;
+}
+body.walk #results .group32 summary {
+  min-height: 44px;
+  padding: 12px;
+  color: #144956;
+  cursor: pointer;
+}
+body.walk #results .group32[open] > summary {
+  background: #d7ecec;
+  color: #10454c;
+}
+body.walk #results .level2 button {
+  width: calc(100% - 12px);
+  margin: 3px 6px 6px;
+  border-radius: 10px;
+  min-height: 54px;
+  font-size: 13px;
+}
+body.walk #results button small {
+  display: block;
+  color: #305967;
+}
+@media (max-width: 420px) {
+  body.walk #dock button.orb {
+    width: 53px;
+    height: 53px;
+  }
+}

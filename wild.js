@@ -5,6 +5,7 @@ import { contains } from "./util.js";
 const reduce = matchMedia("(prefers-reduced-motion: reduce)"),
   tau = 2 * Math.PI;
 export const actions = {
+  mammal: "四足行走與嗅探",
   wade: "涉水覓食",
   dive: "水面巡游",
   paddle: "浮游理羽",
@@ -130,7 +131,19 @@ function update(m, t) {
     root.rotation.x = fly * 0.18 * Math.cos(phase * tau);
     pace = !fly && start.y < 1 ? 0.32 : 0;
   } else {
-    const v = t / (p.mode === "crawl" ? 28 : p.mode === "slither" ? 18 : 22),
+    const v =
+        t /
+        (p.mode === "mammal"
+          ? p.id === 74
+            ? 34
+            : p.id === 75
+              ? 14
+              : 24
+          : p.mode === "crawl"
+            ? 28
+            : p.mode === "slither"
+              ? 18
+              : 22),
       u = (v - 0.063 * Math.sin(v * 4 * Math.PI)) % 1;
     const loc = path.getPoint(u),
       dir = path.getTangent(u);
@@ -186,7 +199,10 @@ export function wildlife(s, select, scene) {
           const row = a.rows[a.index],
             model = specimen(row[0], len < 34),
             b = document.createElement("button");
-          b.textContent = row[0] + (a.rows.length > 1 ? " ⁺" : "");
+          b.textContent =
+            (a.area ? "區域示意 · " : "") +
+            row[0] +
+            (a.rows.length > 1 ? " ⁺" : "");
           b.onclick = () => select(a);
           layer.append(b);
           scene?.add(model.root);
@@ -337,7 +353,7 @@ export function showcase(name, modal) {
     alt = !alt;
     redraw = true;
   };
-  btn("motion").textContent = !["crawl", "slither"].includes(p.mode)
+  btn("motion").textContent = !["crawl", "slither", "mammal"].includes(p.mode)
     ? "展翼 / 收翼"
     : "快慢切換";
   btn("pause").textContent = paused ? "播放" : "暫停";
@@ -364,7 +380,7 @@ export function showcase(name, modal) {
       t += Math.min(0.06, (now - prev) * 0.001) * (alt ? 1.35 : 0.86);
     prev = now;
     redraw = false;
-    const flight = alt && !["crawl", "slither"].includes(p.mode);
+    const flight = alt && !["crawl", "slither", "mammal"].includes(p.mode);
     obj.motion(t, +flight, flight ? 0 : 0.62);
     obj.root.position.y = flight ? 0.16 : 0;
     shadow.material.opacity = flight ? 0.26 : 1;

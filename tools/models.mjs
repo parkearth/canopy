@@ -8,6 +8,9 @@ const set = new Set(
   ),
 );
 assert.equal(set.size, 73);
+import { areas } from "../ecology.js";
+for (const a of areas) for (const n of a.species) set.add(n);
+assert.equal(set.size, 81);
 for (const name of set) {
   assert.ok(catalog[name]);
   for (const lod of [false, true]) {
@@ -26,4 +29,4 @@ for (const name of set) {
     m.dispose();
   }
 }
-console.log("73 species, 2 detail levels, 3 motion samples OK");
+console.log("81 species, 2 detail levels, 3 motion samples OK");

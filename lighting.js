@@ -169,6 +169,21 @@ export function street(s, uniforms) {
 }
 export function material(shader, uniforms, kind) {
   Object.assign(shader.uniforms, uniforms);
+  if (kind === "leaf" || kind === "spray") {
+    const projection = T.ShaderChunk.project_vertex.replace(
+      "mvPosition = modelViewMatrix",
+      `
+ float phase=dot(mvPosition.xz, vec2(.137,.081)) - uPhase;
+ float drift=sin(phase)+.23*sin(2.41*phase+mvPosition.y*.9);
+ mvPosition.xz+=vec2(1.,.38)*clamp(mvPosition.y*.011,0.,.15)*uWind*drift;
+ worldPoint=(modelMatrix*mvPosition).xyz;
+ mvPosition = modelViewMatrix`,
+    );
+    shader.vertexShader =
+      "uniform float uWind,uPhase;\n" +
+      shader.vertexShader.replace("#include <project_vertex>", projection);
+  }
+
   if (kind === "building") {
     shader.vertexShader =
       "flat out vec3 canopyFacadeNormal;\n" +
