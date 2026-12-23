@@ -1,3 +1,5 @@
+import { botanical } from "./arbor.js";
+import { barkTone } from "./botany.js";
 import { stillPass } from "./still.js";
 import { wildlife } from "./wild.js";
 import { grove, openAngle, wall } from "./detail.js";
@@ -223,10 +225,10 @@ export function view(s, ground, tap, moved) {
     };
   }
   function inspect(t) {
-    const d = clamp(Math.max(t.r * (w < h ? 4.2 : 2.8), t.h * 1.02), 8, 52);
+    const d = clamp(Math.max(t.r * (w < h ? 5.4 : 2.9), t.h * 1.45), 8, 52);
     closeTarget = t;
     $("macro").textContent = "返回";
-    fly({ x: t.x, z: t.z, y: t.h * 0.56 }, d, openAngle(t, d, s), 1.44);
+    fly({ x: t.x, z: t.z, y: t.h * 0.51 }, d, openAngle(t, d, s), 1.32);
   }
   function facade(b) {
     let p = wall(b, s);
@@ -355,7 +357,7 @@ export function view(s, ground, tap, moved) {
         new T.MeshStandardMaterial({ flatShading: true, roughness: 0.94 });
     let bark = new T.InstancedMesh(
       new T.CylinderGeometry(0.7, 1, 1, 6),
-      new T.MeshLambertMaterial({ color: 0x78543c }),
+      new T.MeshLambertMaterial({ color: 0xffffff }),
       n,
     );
     let geo = new T.IcosahedronGeometry(1, 1),
@@ -376,9 +378,13 @@ export function view(s, ground, tap, moved) {
       s.trees.length,
     );
     s.trees.forEach((t, i) => {
-      obj.position.set(t.x, t.h * 0.68, t.z);
+      obj.position.set(t.x, t.h * (t.cy ?? 0.68), t.z);
       obj.rotation.set(0, 0, 0);
-      obj.scale.set(t.r, t.h * 0.34, t.r);
+      obj.scale.set(
+        t.r * (t.shade ?? 1),
+        t.h * (t.ry ?? 0.34) * (t.shade ?? 1),
+        t.r * (t.shade ?? 1),
+      );
       obj.updateMatrix();
       far.setMatrixAt(i, obj.matrix);
       far.setColorAt(i, new T.Color(t.color));
@@ -390,8 +396,12 @@ export function view(s, ground, tap, moved) {
       distant.length,
     );
     distant.forEach((t, i) => {
-      obj.position.set(t.x, t.h * 0.68, t.z);
-      obj.scale.set(t.r, t.h * 0.34, t.r);
+      obj.position.set(t.x, t.h * (t.cy ?? 0.68), t.z);
+      obj.scale.set(
+        t.r * (t.shade ?? 1),
+        t.h * (t.ry ?? 0.34) * (t.shade ?? 1),
+        t.r * (t.shade ?? 1),
+      );
       obj.updateMatrix();
       edge.setMatrixAt(i, obj.matrix);
       edge.setColorAt(i, new T.Color(t.color));
@@ -400,11 +410,13 @@ export function view(s, ground, tap, moved) {
       let r = t.r,
         h = t.h,
         a = (t.x + t.z) * 1.71;
-      obj.position.set(t.x, h * 0.36, t.z);
+      const half = t.p?.palm ? h * 0.425 : h * 0.36;
+      obj.position.set(t.x, half, t.z);
       obj.rotation.set(0, 0, 0);
-      obj.scale.set(t.w, h * 0.72, t.w);
+      obj.scale.set(t.w, half * 2, t.w);
       obj.updateMatrix();
       bark.setMatrixAt(i, obj.matrix);
+      bark.setColorAt(i, new T.Color(t.p ? barkTone[t.p.bark] : 0x78543c));
       obj.position.y = h * 0.68;
       obj.scale.set(r, h * 0.34, r);
       obj.updateMatrix();
@@ -417,6 +429,28 @@ export function view(s, ground, tap, moved) {
           t.z + r * 0.32 * Math.sin(k),
         );
         obj.scale.set(0.76 * r, 0.245 * h, 0.73 * r);
+        if (t.p) {
+          const { form, palm, conifer } = t.p,
+            layer = form === "tier" || form === "cone" || form === "spire",
+            col = conifer || layer;
+          const y = col
+            ? t.cy + (1 - j) * t.ry * 0.62
+            : t.cy + (1 - j) * t.ry * 0.21;
+          const offset = col ? 0.045 : 0.29,
+            span = col ? 0.55 + j * 0.205 : 0.78;
+          obj.position.set(
+            t.x + r * offset * Math.cos(k),
+            h * y,
+            t.z + r * offset * Math.sin(k),
+          );
+          obj.scale
+            .set(
+              span * r,
+              h * t.ry * (col ? 0.49 : palm ? 0.54 : 0.81),
+              span * r * (palm ? 0.56 : 0.96),
+            )
+            .multiplyScalar(t.shade);
+        }
         obj.rotation.set(0, k, 0);
         obj.updateMatrix();
         crown.setMatrixAt(i * 3 + j, obj.matrix);
@@ -454,6 +488,25 @@ export function view(s, ground, tap, moved) {
         obj.rotation.set(0.4, a, k);
         obj.scale.set(t.r * 0.43, t.h * 0.136, t.r * 0.38);
         obj.updateMatrix();
+        if (t.p) {
+          const level = (j % 3) - 1,
+            tier = t.p.form === "tier",
+            radius = t.r * (t.p.conifer ? 0.49 - 0.26 * level : 0.73) * t.shade;
+          obj.position.set(
+            t.x + radius * Math.cos(a),
+            t.h * (t.cy + level * t.ry * (t.p.palm ? 0.3 : 0.56)),
+            t.z + radius * Math.sin(a),
+          );
+          obj.scale
+            .set(
+              t.r * 0.44,
+              t.h * (tier ? 0.046 : t.p.palm ? 0.043 : t.ry * 0.45),
+              t.r * (t.p.palm ? 0.19 : 0.37),
+            )
+            .multiplyScalar(t.shade);
+          obj.rotation.set(0, -a, t.p.palm ? 0.18 : 0);
+          obj.updateMatrix();
+        }
         tips.setMatrixAt(i * 9 + j, obj.matrix);
         tips.setColorAt(
           i * 9 + j,
@@ -491,10 +544,33 @@ export function view(s, ground, tap, moved) {
           Math.hypot(t.x - target.x, t.z - target.z),
           Math.hypot(t.x - cam.position.x, t.z - cam.position.z) + 3,
         );
+      const focus =
+        closeTarget?.id &&
+        Math.hypot(target.x - closeTarget.x, target.z - closeTarget.z) < 4;
+      const between = new Set();
+      if (focus) {
+        const dx = cam.position.x - target.x,
+          dz = cam.position.z - target.z,
+          dd = dx * dx + dz * dz;
+        for (const u of medium) {
+          if (u.id === closeTarget.id) continue;
+          const x = u.x - target.x,
+            z = u.z - target.z,
+            k = (x * dx + z * dz) / Math.max(dd, 0.01);
+          if (
+            k <= 0.02 ||
+            k > 1.2 ||
+            Math.hypot(x - k * dx, z - k * dz) > u.r + 0.47 * closeTarget.r
+          )
+            continue;
+          const y = target.y + (cam.position.y - target.y) * k;
+          if (u.h > y * 0.51) between.add(u);
+        }
+      }
       const close = medium
-        .filter((t) => metric(t) < 42)
+        .filter((t) => metric(t) < 42 && !between.has(t))
         .sort((a, b) => metric(a) - metric(b))
-        .slice(0, mobile ? 8 : 14);
+        .slice(0, mobile ? 6 : 12);
       const zero = new T.Matrix4().makeScale(0, 0, 0);
       function hide(mesh, i) {
         let m = new T.Matrix4();
@@ -503,7 +579,7 @@ export function view(s, ground, tap, moved) {
         mesh.setMatrixAt(i, zero);
         mesh.instanceMatrix.needsUpdate = true;
       }
-      for (let t of close) {
+      for (let t of [...close, ...between]) {
         let i = medium.indexOf(t),
           j = tipsList.indexOf(t);
         hide(trees.children[0], i);
@@ -511,7 +587,15 @@ export function view(s, ground, tap, moved) {
         if (j >= 0)
           for (let k = 0; k < 9; k++) hide(trees.children[3], j * 9 + k);
       }
-      fine = grove(close, patch);
+      fine = new T.Group();
+      const others = close.filter((t) => !t.p);
+      if (others.length) fine.add(grove(others, patch));
+      fine.add(
+        botanical(
+          close.filter((t) => t.p),
+          patch,
+        ),
+      );
       scene.add(fine);
       fineAnchor = target.clone();
     }
@@ -714,7 +798,7 @@ export function view(s, ground, tap, moved) {
       const sphere = new T.Sphere(),
         at = new T.Vector3();
       for (let tree of s.trees) {
-        sphere.center.set(tree.x, tree.h * 0.72, tree.z);
+        sphere.center.set(tree.x, tree.h * (tree.cy ?? 0.72), tree.z);
         sphere.radius = Math.max(0.9, tree.r * 0.92);
         if (!ray.ray.intersectSphere(sphere, at)) continue;
         const distance = at.distanceTo(cam.position);

@@ -1,3 +1,5 @@
+import { species } from "./botany.js";
+import { library, card, describe } from "./folio.js";
 import {
   zone,
   zones,
@@ -196,14 +198,17 @@ function grow(t, years = 0) {
     r *= 0.85;
   }
   if (/楓|落羽松/.test(t.name) && m === 2) r *= 0.42;
-  return {
-    ...t,
-    valid,
-    h,
-    r,
-    w: clamp(t.diam > 0 && t.diam <= 300 ? t.diam / 200 : 0.1, 0.055, 1),
-    color,
-  };
+  return species(
+    {
+      ...t,
+      valid,
+      h,
+      r,
+      w: clamp(t.diam > 0 && t.diam <= 300 ? t.diam / 200 : 0.1, 0.055, 1),
+      color,
+    },
+    m,
+  );
 }
 function refresh() {
   let map = new Map(raw.map((t) => [t.id, t]));
@@ -322,6 +327,7 @@ function updateTime(live = false) {
   s.time = +$("time").value;
   if (m) {
     refresh();
+    describe(s.sel, +s.date.slice(5, 7));
     if (s.mode === 5) hunter();
   }
   sun();
@@ -711,7 +717,7 @@ async function select(t, fly = false) {
       "　" +
       t.id,
   );
-  if (!pit) portrait(t.name, modal);
+  if (!pit && !card(t, +s.date.slice(5, 7), modal)) portrait(t.name, modal);
   on("focus", () => {
     v.inspect(t);
     clearCard();
@@ -958,11 +964,12 @@ function season() {
           (i + 1) +
           " 月</button>",
       ).join("") +
-      '</div><p>櫻梅、阿勃勒、黃花風鈴木、楓香等依月份切換示意色。日期同步改變太陽高度與樹影，並非即時花況。</p><button id="sound">' +
+      '</div><p>前 100 個樹籍名稱依月模擬葉量、花果與樹影。非現地花況。</p><button id="seasons31">成樹圖鑑 · 100</button><p></p><button id="sound">' +
       (breeze ? "關閉風聲" : "開啟風聲") +
       "</button>",
     "03　/　SEASONS",
   );
+  on("seasons31", () => library(modal, +s.date.slice(5, 7)));
   seasonFX();
   for (let i = 0; i < 12; i++)
     on("m" + i, () => {
@@ -1336,12 +1343,13 @@ on("fauna", wildIndex);
 function search(saved = false) {
   modal(
     saved ? "收藏圖鑑" : "探索臺北",
-    '<input id="query" placeholder="路名、公園、樹種或編號"><div class="tags">' +
+    '<input id="query" placeholder="路名、公園、樹種或編號"><div class="tags"><button id="guide31">成樹圖鑑 · 100</button>' +
       [zone.park, "仁愛路四段", "臺北101", "青年公園", "山櫻花"]
         .map((k, i) => '<button id="poi' + i + '">' + k + "</button>")
         .join("") +
       '</div><div id="results"></div>',
   );
+  on("guide31", () => library(modal, +s.date.slice(5, 7)));
   let wait;
   const box = $("results");
   async function list() {
@@ -1636,7 +1644,7 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 3.0",
+    "森境臺北 3.1",
     '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇六項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。國土 3D 另開。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。街景精細範圍約 1.05 km 見方。點全區可看行政區總覽。區界由國土測繪中心提供，門牌來自臺北市民政局。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );

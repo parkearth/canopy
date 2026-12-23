@@ -313,3 +313,121 @@ body.night :is(.orb, #dock .orb)[aria-expanded="true"] {
     }
   }
 }
+#panel #plate31 {
+  background: linear-gradient(105deg, #fff 0 29%, #e1f0f9 29%, #bfdeec);
+  color: #123148;
+  border: 1px solid #f3fcff;
+  text-shadow: none;
+  gap: 12px;
+}
+#plate31 canvas {
+  width: 29%;
+  aspect-ratio: 1;
+  background: white;
+  align-self: stretch;
+  object-fit: contain;
+}
+#plate31 div {
+  display: grid;
+  gap: 4px;
+}
+#plate31 div > * {
+  color: #24465b;
+  line-height: 1.32;
+  font-size: 12px;
+}
+#plate31 div strong {
+  color: #123148;
+  font-size: 14px;
+}
+#plate31 div small:last-child {
+  color: #006096;
+  font-weight: bold;
+}
+#spec31 {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: min(34dvh, 322px);
+  background: radial-gradient(ellipse, #fff, #e5f0f4);
+  border-radius: 20px;
+  overflow: hidden;
+  margin: 10px 0 0;
+}
+#spec31:has(#full31:not([hidden])) {
+  background: white;
+}
+#full31 {
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+}
+#id31,
+#month31 {
+  text-align: center;
+  line-height: 1.4;
+  margin: 8px 0;
+}
+#months31 {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+  margin-top: 9px;
+}
+#months31 button {
+  min-width: 0;
+  font-size: 12px;
+  padding: 9px 0;
+}
+body dialog #months31 button[aria-pressed="true"],
+body dialog #switch31 {
+  color: #102e41;
+  background: linear-gradient(150deg, #fff, #8bd6ff);
+  font-weight: 700;
+}
+#tiles31 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 7px;
+  max-height: 57dvh;
+  overflow: auto;
+  margin: 9px 0;
+}
+#tiles31 button {
+  padding: 5px;
+  font-size: 12px;
+  white-space: normal;
+}
+#tiles31 canvas {
+  width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 12px;
+  touch-action: pan-y;
+  margin-bottom: 4px;
+  background: white;
+}
+#tiles31 small {
+  font-size: 9px;
+}
+#filter31 {
+  width: 100%;
+  padding: 12px;
+}
+#portrait canvas {
+  touch-action: pan-y;
+}
+body dialog #switch31:not(#changeZone) {
+  color: #0b2945;
+  background: linear-gradient(140deg, #fff, #9ddcff);
+}
+body dialog #months31 button[aria-pressed="true"]:not(#changeZone) {
+  background: #b4e2ff;
+  color: #102132;
+}
+#tiles31 canvas {
+  aspect-ratio: 1/1;
+}
+#plate31 canvas {
+  min-height: 96px;
+}

@@ -1,5 +1,5 @@
 const prefix = "canopy2-" + self.registration.scope + "-",
-  version = prefix + "300";
+  version = prefix + "310";
 const files = [
   "./",
   "index.html",

@@ -1,6 +1,17 @@
-# 森境臺北 · Taipei Canopy 3.0.0
+# 森境臺北 · Taipei Canopy 3.1.0
 
 GitHub Pages 靜態網站。解壓後把含 index.html 的這一層全部複製至 canopy 儲存庫根目錄。保留 .git 及 .nojekyll。網站不需建置或自行申請 API 金鑰。[Windows 部署步驟](DEPLOY.md) · [資料與驗收](CHECK.md) · [前版技術說明](V25.md)。
+
+## 3.1 成樹圖鑑
+
+進入行政區後，按放大鏡 → 成樹圖鑑，或點地圖上的前百名樹木，再按「旋轉 3D 模型」。拖曳觀察樹形，雙指調整大小，切換月份或查看特色月份。觀察窗的月份獨立於地圖，若要改整個街區請調整地圖的日期。試試比較木棉的三月與七月、落羽杉的一月與六月。
+
+按本版全市樹籍原名稱計數，前百名涵蓋 165,321 株。泛稱如櫻花、風鈴木使用代表形態。五張 AI 生成圖版分成 100 個圖框，顯示典型成樹，無法代表特定植株、現況或確切分類。其餘名稱沿用舊版。常綠樹的季節差異較細微。物候為展示用估計，並未逐種經專家審定，亦非即時開花預報。遮蔭估算會考慮葉量。
+
+- botany.js 定義物種參數及物候，arbor.js 程序生成樹幹、枝葉與生殖構造。共用幾何及材質，非逐株掃描。近景按距離選取，手機最多 6 株、桌面最多 12 株細節模型。其餘用簡化樹冠。裝置效能需實機確認。
+- folio.js 管理圖鑑與觀察窗。plates 內的 WebP 與 frames.json 順序對應 profiles，調整排名時須同步調整圖框。tools/plates.mjs 是利用 ImageMagick 重算圖框的維護工具。
+- [十二個月物候對照表](tools/phenology.csv) 可用 Excel 開啟。修改後在根目錄執行 node tools/export-phenology.mjs 重新匯出，node tools/trees31.mjs 檢查 1,200 組幾何資料和圖框。CHECK.md 記錄基礎版資料檢查。
+- 特徵與時序參考例見 [榕樹](https://taieol.tw/pages/45608)、[白千層](https://kmweb.moa.gov.tw/subject/subject.php?id=27046)、[木棉](https://cptfri.tfri.gov.tw/view.php?id=13489&subtheme=&theme=plants)、[臺灣欒樹](https://ksaqpa.ksepb.kcg.gov.tw/TreeSpecies/tree/2b65e129-db0b-4800-a1e9-1007efdd649d)、[阿勃勒](https://ksaqpa.ksepb.kcg.gov.tw/TreeSpecies/tree/e63d2b7d-ccd3-4a63-adcc-8273249788c0)。
 
 ## 手機操作
 
@@ -21,7 +32,7 @@ GitHub Pages 靜態網站。解壓後把含 index.html 的這一層全部複製�
 - [國土測繪中心鄉鎮市區界線](https://data.gov.tw/dataset/7441) TWD97 經緯度，TOWN_MOI_1140318。取臺北市 12 個行政區，以共用邊界計算相鄰關係。
 - [臺北市民政局門牌位置數值資料](https://data.gov.tw/dataset/155472) 2026-12-02 快照。1,159,286 列中 1 列未通過欄位或座標檢查。同區、同路段、同巷弄號保留首筆，忽略樓層，得到 255,360 個索引項、829 個路段或地區名稱。支援台臺、全半形、常見路段數字與之號，未收錄或異動地址可能無法定位。
 - 政府資料依[政府資料開放授權條款第 1 版](https://data.gov.tw/license)提供。街廓資料 © OpenStreetMap contributors，ODbL 1.0，Geofabrik Taiwan 2026-12-21。ODbL 適用於 zones 各區的 OSM 街廓與簡化總覽資料。https://www.openstreetmap.org/copyright
-- 前版樹木、路燈、動物、授權與照片說明見 CHECK.md、V25.md 和 photos.json。AI 樹種圖鑑與全樹種專屬模型屬後續工作，這版沿用 v2.5 資產。
+- 前版樹木、路燈、動物、授權與照片說明見 CHECK.md、V25.md 和 photos.json。前 100 個樹籍名稱優先使用 v3.1 圖鑑，其餘沿用舊版圖庫。
 
 部署不需執行下列指令。維護者可在根目錄安裝 tools/requirements.txt，下載上述原始資料，按下列順序更新。根目錄樹籍、燈籍與舊街廓等是前版來源快照及回歸測試用，執行時讀取 zones。重建時請將擴大範圍的 city.py 輸出放在獨立暫存目錄，傳入其 city 子目錄。請先備份，資料版本變更後重新核對筆數及修訂測試。
 

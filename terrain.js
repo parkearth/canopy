@@ -95,10 +95,10 @@ export function mask(c, s, trees = s.trees) {
     if (!t.valid) continue;
     c.beginPath();
     c.ellipse(
-      t.x + dx * t.h * 0.75,
-      t.z + dz * t.h * 0.75,
-      t.r * Math.sqrt(1 + dx * dx + dz * dz),
-      t.r,
+      t.x + dx * t.h * (t.cy ?? 0.75),
+      t.z + dz * t.h * (t.cy ?? 0.75),
+      t.r * (t.shade ?? 1) * Math.sqrt(1 + dx * dx + dz * dz),
+      t.r * (t.shade ?? 1),
       Math.atan2(dz, dx),
       0,
       7,
