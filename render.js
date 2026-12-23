@@ -142,6 +142,11 @@ export function view(s, ground, tap, moved) {
       dirty = true;
     });
     controls.addEventListener("end", () => {
+      if (len > 690 && s.overview) {
+        s.overview(false);
+        position(target.x, target.z, 460, angle, 0.45);
+      }
+
       settle = setTimeout(() => {
         dragging = false;
         dirty = true;
@@ -191,6 +196,10 @@ export function view(s, ground, tap, moved) {
     dirty = true;
   }
   function fly(p, d = len, a = angle, t = tilt, instant = false) {
+    if (!instant && d > 690 && d > len && s.overview) {
+      s.overview(false);
+      return;
+    }
     d = clamp(d, 5, 1280);
     let level = p.y || 0;
     if (d > 72 || instant) {
@@ -572,6 +581,7 @@ export function view(s, ground, tap, moved) {
   const wildlifeLayout = wildlife(s, (a) => s.visit(a), actors);
   function frame(time) {
     requestAnimationFrame(frame);
+    if (s.over) return;
     if (flight) flight(time);
     if (gl) {
       controls.update();
@@ -658,6 +668,14 @@ export function view(s, ground, tap, moved) {
       $("mark").style.top = y - 4 + "px";
     } else $("mark").hidden = true;
     if (!gl) wildlifeLayout(screen, w, h, len, time, true);
+    const pin = $("pin30");
+    pin.hidden = true;
+    if (s.pin) {
+      const [u, y, ok] = screen(s.pin);
+      pin.hidden = !ok || u < 0 || u > w || y < 90 || y > h;
+      pin.style.left = u + "px";
+      pin.style.top = y + "px";
+    }
     moved(target);
   }
   canvas.addEventListener("pointerdown", (e) => {
@@ -744,6 +762,11 @@ export function view(s, ground, tap, moved) {
   position(s.cx, s.cz);
   requestAnimationFrame(frame);
   return {
+    pose: () => ({
+      len: Math.round(len),
+      angle: angle.toFixed(3),
+      tilt: tilt.toFixed(3),
+    }),
     inspect,
     facade,
     back,

@@ -1,53 +1,33 @@
 const prefix = "canopy2-" + self.registration.scope + "-",
-  cache = prefix + "250";
+  version = prefix + "300";
 const files = [
   "./",
   "index.html",
-  "app.js",
-  "deck.js",
-  "wild.js",
-  "specimen.js",
-  "catalog.js",
-  "still.js",
-  "fauna.json",
-  "atlas.js",
-  "photos.json",
-  "climate.js",
-  "lighting.js",
-  "white.js",
-  "vendor/draco_decoder.wasm",
-  "vendor/draco_wasm_wrapper.js",
-  "lamps/index.json",
-
+  "entry.js",
+  "entry.css",
+  "geo.js",
   "util.js",
-  "terrain.js",
-  "render.js",
-  "style.css",
-  "app.webmanifest",
-  "512.png",
+  "zones/index.json",
   "192.png",
-  "start.json",
-  "detail.js",
-  "lamps/start.json",
-  "city/index.json",
-  "city/-1_-1.json",
-  "city/-1_0.json",
-  "city/0_-1.json",
-  "city/0_0.json",
-  "vendor/three.module.min.js",
-  "vendor/OrbitControls.js",
+  "512.png",
+  "app.webmanifest",
 ];
 self.addEventListener("install", (e) =>
-  e.waitUntil(caches.open(cache).then((c) => c.addAll(files))),
+  e.waitUntil(
+    caches
+      .open(version)
+      .then((c) => c.addAll(files))
+      .then(() => self.skipWaiting()),
+  ),
 );
 self.addEventListener("activate", (e) =>
   e.waitUntil(
     caches
       .keys()
-      .then((a) =>
+      .then((keys) =>
         Promise.all(
-          a
-            .filter((k) => k.startsWith(prefix) && k !== cache)
+          keys
+            .filter((k) => k.startsWith(prefix) && k !== version)
             .map((k) => caches.delete(k)),
         ),
       )
@@ -55,23 +35,17 @@ self.addEventListener("activate", (e) =>
   ),
 );
 self.addEventListener("fetch", (e) => {
-  let u = e.request.url;
-  if (!u.startsWith(self.registration.scope) || e.request.method !== "GET")
+  const u = new URL(e.request.url);
+  if (!u.href.startsWith(self.registration.scope) || e.request.method !== "GET")
     return;
+  if (u.pathname.endsWith("/forest.html")) u.search = "";
   e.respondWith(
     (async () => {
-      let c = await caches.open(cache),
-        r = await c.match(e.request);
-      if (r) return r;
-      let res = await fetch(e.request);
-      if (
-        res.ok &&
-        (u.endsWith("/trees.json") ||
-          u.includes("/city/") ||
-          u.includes("/photos/") ||
-          u.includes("/lamps/"))
-      )
-        await c.put(e.request, res.clone()).catch(() => {});
+      const cache = await caches.open(version),
+        old = await cache.match(u.href);
+      if (old) return old;
+      const res = await fetch(u.href);
+      if (res.ok) await cache.put(u.href, res.clone()).catch(() => {});
       return res;
     })(),
   );

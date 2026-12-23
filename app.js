@@ -1,3 +1,15 @@
+import {
+  zone,
+  zones,
+  path,
+  params as query,
+  region,
+  initial,
+  home,
+  enter,
+} from "./geo.js";
+import { overview } from "./overview.js";
+const startPoint = initial();
 import { showcase, actions } from "./wild.js";
 import { catalog } from "./catalog.js";
 import { portrait } from "./atlas.js";
@@ -23,8 +35,8 @@ const text = (id, t) => {
   };
 const date = new Date(Date.now() + 28800000).toISOString().slice(0, 10);
 const s = {
-  cx: 310,
-  cz: -317,
+  cx: startPoint.x,
+  cz: startPoint.z,
   mode: -1,
   build: true,
   guess: true,
@@ -113,7 +125,7 @@ async function get(u) {
 let complete, clusters;
 async function ensureCity() {
   if (!complete)
-    complete = get("trees.json")
+    complete = Promise.resolve([D, rows])
       .then(([, a]) => {
         const grid = new Map();
         for (let r of a) {
@@ -217,6 +229,9 @@ function sun() {
     s.shadowRevision = (s.shadowRevision || 0) + 1;
   }
   let night = s.sun.y <= 0;
+  document.body.classList.toggle("night", night);
+  $("dial").style.setProperty("--rotation", s.time / 4 + "deg");
+
   text("night", night ? "試看正午" : "試看夜景");
   text(
     "sun",
@@ -336,9 +351,57 @@ on("play", () => {
 });
 let panTimer;
 function moved(p) {
-  if (!ready) return;
+  if (!ready || s.over) return;
   clearTimeout(panTimer);
   panTimer = setTimeout(() => {
+    if (s.over) return;
+    const d = region(p);
+    if (d === zone) {
+      let best = 135,
+        other,
+        at;
+      for (const i of zone.adj) {
+        const n = zones[i - 1];
+        for (let j = 0; j < n.ring.length; j += 2) {
+          const dx = n.ring[j] - p.x,
+            dz = n.ring[j + 1] - p.z,
+            dd = Math.hypot(dx, dz);
+          if (dd < best) {
+            best = dd;
+            other = n;
+            at = { x: p.x + dx * 1.35, z: p.z + dz * 1.35 };
+          }
+        }
+      }
+      if (other) {
+        $("across").hidden = false;
+        $("across").textContent = other.name + " ↗";
+        $("across").onclick = () =>
+          cross(other, region(at) === other ? at : home(other));
+      } else $("across").hidden = true;
+    }
+    if (d && d !== zone && dist(p, startPoint) > 15) {
+      $("across").hidden = false;
+      $("across").textContent = d.name + " ↗";
+      $("across").onclick = () => cross(d, { x: p.x, z: p.z });
+      if (
+        Math.max(Math.abs(p.x - s.cx), Math.abs(p.z - s.cz)) > 195 &&
+        !document.querySelector("dialog").open
+      )
+        cross(d, { x: p.x, z: p.z }, true);
+      return;
+    }
+    if (!d) $("across").hidden = true;
+    if (
+      !d &&
+      dist(p, startPoint) > 120 &&
+      dist(p, { x: s.cx, z: s.cz }) > 220
+    ) {
+      v.fly({ x: s.cx, z: s.cz }, 260, 0, 0.7, true);
+      tell("已到臺北市界");
+      return;
+    }
+
     if (Math.abs(p.x - s.cx) > 180 || Math.abs(p.z - s.cz) > 180)
       load(p.x, p.z);
     else if (!s.sel) {
@@ -354,14 +417,6 @@ function moved(p) {
 }
 async function load(x, z) {
   const stamp = ++token;
-  let xx = clamp(x, -7100, 10000),
-    zz = clamp(z, -19000, 7400);
-  if (xx !== x || zz !== z) {
-    v.fly({ x: xx, z: zz }, 260, 0, 0.8, true);
-    tell("已到資料邊界");
-  }
-  x = xx;
-  z = zz;
   text("status", "載入街廓…");
   let keys = [];
   for (
@@ -378,12 +433,12 @@ async function load(x, z) {
       if (index.includes(k)) keys.push(k);
     }
   let missed = false;
-  const localTrees = x === 310 && z === -317 ? true : ensureCity();
+  const localTrees = ensureCity();
   let lamps = loadLights(x, z).catch(() => null);
   let data = await Promise.all(
     keys.map(async (k) => {
       try {
-        if (!city.has(k)) city.set(k, await get("city/" + k + ".json"));
+        if (!city.has(k)) city.set(k, await get(path + "city/" + k + ".json"));
         return city.get(k);
       } catch {
         missed = true;
@@ -692,6 +747,9 @@ async function select(t, fly = false) {
   );
 }
 function tap(p, t, lamp) {
+  const other = region(p);
+  if (other && other !== zone && dist(p, startPoint) > 15)
+    return cross(other, p);
   if (!ready) return;
   if (action) {
     if (Math.max(Math.abs(p.x - s.cx), Math.abs(p.z - s.cz)) > 465)
@@ -820,6 +878,8 @@ function walk() {
       tell("請點地圖選擇" + (k === "a" ? "起點" : "終點"));
     });
   on("example", async () => {
+    if (zone.id !== 3)
+      return cross(zones[2], home(zones[2]), false, { example: 1 });
     if (s.sun.y <= 0) {
       $("time").value = 900;
       updateTime();
@@ -1111,7 +1171,12 @@ async function hunter() {
     await ensureCity();
     if (s.mode !== 5) return;
   }
-  let a = rows.filter((r) => book.has(r[3])).map(info),
+  const collected = await lookup([...book]);
+  if (s.mode !== 5) return;
+  let a = collected.map(([id, x, z, name]) => ({
+      name,
+      district: zones[id - 1].name,
+    })),
     types = new Set(a.map((t) => t.name)),
     ds = new Set(a.map((t) => t.district));
   panel(
@@ -1198,13 +1263,19 @@ function animalCard(a) {
   on("allAnimal", wildIndex);
   v.draw();
 }
-function wildIndex() {
-  if (!s.sites.length) return tell("正在讀取動物資料");
+async function wildIndex() {
+  try {
+    const global = await get("zones/animals.json");
+    s.allSites = [...s.sites, ...global.filter((a) => a.zone !== zone.id)];
+  } catch {
+    s.allSites = s.sites;
+  }
+
   modal(
     "動物圖鑑 · 2024",
     '<input id="query" placeholder="搜尋動物，例如五色鳥、斑龜"><p>臺北市動保處調查 · 依距離排序，點選紀錄飛往該點。小型動物與魚類已篩除。</p><div id="results"></div>',
   );
-  const items = s.sites
+  const items = s.allSites
     .flatMap((a) => a.rows.map((r, i) => ({ a, r, i, d: dist(a, v.target) })))
     .sort((a, b) => a.d - b.d);
   function list() {
@@ -1220,6 +1291,8 @@ function wildIndex() {
         b.innerHTML =
           esc(r[0]) +
           " · " +
+          zones[a.zone - 1].name +
+          " · " +
           r[3] +
           " 隻<small>" +
           r[2] +
@@ -1228,6 +1301,11 @@ function wildIndex() {
           " m</small>";
         b.onclick = async () => {
           close();
+          if (a.zone !== zone.id)
+            return cross(zones[a.zone - 1], a, false, {
+              animal: a.num,
+              row: i,
+            });
           mode(-1);
           s.wild = true;
           a.index = i;
@@ -1259,7 +1337,7 @@ function search(saved = false) {
   modal(
     saved ? "收藏圖鑑" : "探索臺北",
     '<input id="query" placeholder="路名、公園、樹種或編號"><div class="tags">' +
-      ["大安森林公園", "仁愛路四段", "臺北101", "青年公園", "山櫻花"]
+      [zone.park, "仁愛路四段", "臺北101", "青年公園", "山櫻花"]
         .map((k, i) => '<button id="poi' + i + '">' + k + "</button>")
         .join("") +
       '</div><div id="results"></div>',
@@ -1268,7 +1346,7 @@ function search(saved = false) {
   const box = $("results");
   async function list() {
     if (!clusters) {
-      box.textContent = "讀取全市樹籍…";
+      box.textContent = "讀取本區樹籍…";
       await ensureCity();
     }
     if ($("results") !== box || !box.closest("dialog").open) return;
@@ -1280,7 +1358,9 @@ function search(saved = false) {
     );
     let dist2 = (r) => (r[0] - v.target.x) ** 2 + (-r[1] - v.target.z) ** 2;
     a.sort((u, v) => dist2(u) - dist2(v));
-    text("results", a.length + " 筆 · 鄰近前 60 筆");
+    text("results", zone.name + " " + a.length + " 筆 · 鄰近前 60 筆");
+    if (q[0] || saved) otherMatches(q, saved, box);
+
     for (let r of a.slice(0, 60)) {
       let t = info(r),
         b = document.createElement("button");
@@ -1305,7 +1385,8 @@ function search(saved = false) {
         close();
         mode(-1);
         let p = local(25.03397, 121.56447);
-        v.fly(p, 980, 0.6, 0.85, true);
+        if (zone.id !== 2) return cross(zones[1], p);
+        v.fly(p, 330, 0.6, 0.85, true);
         load(p.x, p.z);
         return;
       }
@@ -1318,8 +1399,7 @@ function search(saved = false) {
 on("search", () => ready && search());
 on("home", () => {
   if (!ready) return;
-  mode(-1);
-  select(info(rows.find((r) => r[3] === "DA0015001404")), true);
+  jump(home(zone));
 });
 function locate(cb) {
   if (!navigator.geolocation) return tell("此裝置無法定位");
@@ -1331,6 +1411,11 @@ function locate(cb) {
 }
 on("where", () =>
   locate(async (p, e) => {
+    const d = region(p);
+    if (!d) return tell("目前位置在臺北市界外");
+    if (d !== zone) return cross(d, p, false, { pin: 1 });
+    s.pin = p;
+    $("pin30").textContent = "目前位置";
     await ensureCity();
     let best = 400,
       r;
@@ -1514,7 +1599,7 @@ on("layers", () => {
       s.localBld.filter((a) => a[2] === 1).length +
       " 棟 · 缺值 " +
       s.localBld.filter((a) => !a[2]).length +
-      ' 棟。關閉缺值圖層會同步排除其影子。</p><button id="lookWall">近看附近外牆</button><button id="back">回大安森林公園</button>',
+      ' 棟。關閉缺值圖層會同步排除其影子。</p><button id="lookWall">近看附近外牆</button><button id="back">回本區公園</button>',
   );
   for (let k of ["build", "guess", "holes", "official", "lights", "wild"])
     $(k).onchange = (e) => {
@@ -1551,8 +1636,8 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 2.5",
-    '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇六項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。國土 3D 另開。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。地圖約 1.05 km 見方，平移自動載入。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
+    "森境臺北 3.0",
+    '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇六項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。國土 3D 另開。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。街景精細範圍約 1.05 km 見方。點全區可看行政區總覽。區界由國土測繪中心提供，門牌來自臺北市民政局。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );
 $("content").addEventListener("click", (e) => {
@@ -1581,19 +1666,79 @@ on("macro", () => {
 });
 async function boot() {
   [[D, rows], index] = await Promise.all([
-    get("start.json"),
-    get("city/index.json"),
+    get(path + "trees.json"),
+    get(path + "city/index.json"),
   ]);
   s.wild = true;
   s.sites = [];
+  s.allSites = [];
+  if (query.has("pin")) {
+    s.pin = startPoint;
+    const label = sessionStorage.getItem(
+      "pin30:" + startPoint.x + "," + startPoint.z,
+    );
+    if (label && query.get("pin") === "address") $("pin30").textContent = label;
+  }
+  if (query.has("time") && /^\d{4}-\d\d-\d\d$/.test(query.get("date"))) {
+    s.time = clamp(+query.get("time") || 0, 0, 1439);
+    s.date = query.get("date");
+    $("date").value = s.date;
+    $("time").value = s.time;
+    switchTime(false);
+  }
+  await ensureCity();
+
   s.visit = animalCard;
   v = view(s, ground, tap, moved);
   $("macro").hidden = !s.gl;
   text("engine", s.gl ? "3D" : "2D");
+  $("district").textContent = zone.name + " ⌄";
+  localStorage.setItem("last-zone", zone.id);
+  overview(s, v, rows, jump, cross, tell);
+  v.fly(
+    startPoint,
+    clamp(+query.get("len") || 254, 35, 540),
+    query.has("angle") ? clamp(+query.get("angle") || 0, -6.29, 6.29) : -0.42,
+    clamp(+query.get("tilt") || 0.79, 0.02, 1.46),
+    true,
+  );
   await load(s.cx, s.cz);
-  get("fauna.json")
+  if (query.has("example")) {
+    mode(0);
+    $("example").click();
+  }
+  if (query.has("tree")) {
+    const r = rows.find((r) => r[3] === query.get("tree"));
+    if (r) {
+      if (r[2] === 2) s.holes = true;
+      select(info(r), true);
+    }
+  }
+  if (query.has("q")) {
+    search();
+    $("query").value = query.get("q");
+    $("query").oninput();
+  }
+
+  get(path + "fauna.json")
     .then((a) => {
-      s.sites = a.map(([x, z, rows]) => ({ x, z, rows, index: 0 }));
+      s.sites = a.map(([x, z, rows], num) => ({
+        x,
+        z,
+        rows,
+        index: 0,
+        zone: zone.id,
+        num,
+      }));
+      s.allSites = s.sites;
+      if (query.has("animal")) {
+        const site = s.sites[+query.get("animal")];
+        if (site && site.rows[+query.get("row")]) {
+          site.index = +query.get("row");
+          s.sites = [site, ...s.sites.filter((t) => t !== site)];
+          animalCard(site);
+        }
+      }
       v.draw();
     })
     .catch(() => tell("動物資料未載入"));
@@ -1604,8 +1749,7 @@ async function boot() {
     },
     modal,
   );
-  let t = s.trees.find((t) => t.id === "DA0015001404");
-  if (t && innerWidth > 880) select(t);
+
   if (changes.length) tell("已套用本機植樹方案");
   if ("serviceWorker" in navigator)
     navigator.serviceWorker
@@ -1664,3 +1808,138 @@ function seasonFX() {
   ).join("");
   on("sound", wind);
 }
+
+async function lookup(keys) {
+  const groups = new Map(),
+    result = [];
+  for (const id of keys) {
+    const k = id.toUpperCase(),
+      code = [...k].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 64, 0);
+    if (!groups.has(code)) groups.set(code, []);
+    groups.get(code).push(k);
+  }
+  for (const [code, keys] of groups) {
+    try {
+      const bin = await get("zones/id/" + code + ".json");
+      for (const k of keys) if (Object.hasOwn(bin, k)) result.push(bin[k]);
+    } catch {
+      for (const r of rows)
+        if (keys.includes(r[3].toUpperCase()))
+          result.push([zone.id, r[0], -r[1], D[r[6]], r[3]]);
+    }
+  }
+  return result;
+}
+async function otherMatches(q, saved, box) {
+  const token = (box.dataset.search = String(performance.now()));
+  const keys = saved ? [...book] : q;
+  try {
+    const [names, places] = await get("zones/find.json");
+    const found = new Set();
+    if (!saved) {
+      for (const [n, v] of Object.entries(names))
+        if (n.includes(q[0])) Object.keys(v).forEach((i) => found.add(+i));
+      for (const [n, v] of Object.entries(places))
+        if (n.includes(q[0])) v.forEach((i) => found.add(+i));
+    }
+    const out = [];
+    for (const [i, x, z, n, id] of await lookup(
+      saved ? keys : keys.filter((k) => /^[A-Z0-9-]{4,}$/i.test(k)),
+    )) {
+      if (i !== zone.id)
+        out.push([zones[i - 1], { x, z }, { tree: id }, n + " · " + id]);
+    }
+    for (const i of found)
+      if (i !== zone.id)
+        out.push([
+          zones[i - 1],
+          home(zones[i - 1]),
+          { q: q.join(" ") },
+          q.join(" "),
+        ]);
+    if (box.dataset.search !== token) return;
+    for (const [d, p, opts, label] of out) {
+      const b = document.createElement("button");
+      b.textContent = d.name + " · " + label + " ↗";
+      b.onclick = () => {
+        close();
+        cross(d, p, false, opts);
+      };
+      box.append(b);
+    }
+  } catch {}
+}
+async function jump(p) {
+  mode(-1);
+  s.pin = null;
+  v.fly(p, 245, -0.42, 0.82, true);
+  await load(p.x, p.z);
+}
+function cross(d, p, back = false, extra = {}) {
+  if ($("changeZone") && $("content").parentElement.open) return;
+  modal(
+    "進入" + d.name + "？",
+    "<p>目前在" +
+      zone.name +
+      "。切換後將載入" +
+      d.name +
+      '的樹木、街廓和路燈。</p><div class="row"><button id="stay">留在' +
+      zone.name +
+      '</button><button id="changeZone">進入' +
+      d.name +
+      '</button></div><p id="warn"></p>',
+  );
+  const dialog = $("content").parentElement;
+  const cancel = () => {
+    if (back) {
+      v.fly({ x: s.cx, z: s.cz }, 255, -0.42, 0.74, true);
+      $("across").hidden = true;
+    }
+  };
+  dialog.addEventListener("close", cancel, { once: true });
+  $("stay").onclick = close;
+  $("changeZone").onclick = async () => {
+    $("changeZone").disabled = true;
+    $("warn").textContent = "正在準備分區資料…";
+    try {
+      await enter(d, p, {
+        ...v.pose(),
+        ...(!s.live ? { date: s.date, time: s.time } : {}),
+        ...extra,
+      });
+    } catch {
+      $("changeZone").disabled = false;
+      $("warn").textContent = "無法載入，已保留目前行政區。請檢查網路。";
+    }
+  };
+}
+document.addEventListener(
+  "pointermove",
+  (e) => {
+    const b = e.target.closest(".orb,nav button,aside button,#districtBar>*");
+    if (!b) return;
+    const r = b.getBoundingClientRect();
+    b.style.setProperty("--mx", ((e.clientX - r.left) / r.width) * 100 + "%");
+    b.style.setProperty("--my", ((e.clientY - r.top) / r.height) * 100 + "%");
+  },
+  { passive: true },
+);
+
+function dial(e) {
+  const rect = $("dial").getBoundingClientRect(),
+    x = e.clientX - rect.x - rect.width / 2,
+    y = e.clientY - rect.y - rect.height / 2;
+  if (Math.hypot(x, y) < 6) return;
+  $("time").value = Math.round(
+    ((Math.atan2(x, -y) * 720) / Math.PI + 1440) % 1440,
+  );
+  $("dial").style.setProperty("--rotation", $("time").value / 4 + "deg");
+  $("time").dispatchEvent(new Event("input"));
+}
+$("dial").onpointerdown = (e) => {
+  $("dial").setPointerCapture(e.pointerId);
+  dial(e);
+};
+$("dial").onpointermove = (e) => {
+  if ($("dial").hasPointerCapture(e.pointerId)) dial(e);
+};

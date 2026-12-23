@@ -1,9 +1,10 @@
+import { path } from "./geo.js";
 import * as T from "./vendor/three.module.min.js";
 import { clamp } from "./util.js";
 const cache = new Map();
 async function file(k) {
   if (!cache.has(k)) {
-    const r = await fetch("lamps/" + k + ".json");
+    const r = await fetch(path + "lamps/" + k + ".json");
     if (!r.ok) throw Error("lamps");
     cache.set(k, await r.json());
     if (cache.size > 12) cache.delete(cache.keys().next().value);
@@ -11,8 +12,7 @@ async function file(k) {
   return cache.get(k);
 }
 export async function nearby(x, z) {
-  const start = x === 310 && z === -317,
-    keys = start ? ["0_0"] : await file("index"),
+  const keys = await file("index"),
     out = [];
   for (
     let i = Math.floor((x - 528) / 2000);
@@ -27,7 +27,7 @@ export async function nearby(x, z) {
       let key = i + "_" + j;
       if (!keys.includes(key)) continue;
       for (let [a, b, id, dist, n, height, kinds, year, updated] of await file(
-        start ? "start" : key,
+        key,
       )) {
         if (Math.abs(a - x) > 525 || Math.abs(b - z) > 525) continue;
         let watt = kinds[0]?.[1] || 75,

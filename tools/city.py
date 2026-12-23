@@ -8,7 +8,7 @@ class City(osmium.SimpleHandler):
  def way(self,w):
   if not w.nodes or not w.nodes[0].location.valid():return
   lon=w.nodes[0].lon;lat=w.nodes[0].lat
-  if not 121.44<lon<121.65 or not 24.96<lat<25.18:return
+  if not 121.44<lon<121.68 or not 24.96<lat<25.22:return
   t=w.tags;b=t.get('building');h=t.get('highway')
   if b and b!='no' and w.is_closed() and len(w.nodes)>3:
    z=num(t.get('height'));l=num(t.get('building:levels'))
@@ -31,7 +31,7 @@ class City(osmium.SimpleHandler):
   record=[w.id,*data,p]
   for x in range(key[0],max(p[::2])//10000+1):
    for y in range(key[1],max(p[1::2])//10000+1):
-    if -8<=x<=10 and -16<=y<=6:cells[x,y][i].append(record)
+    if -9<=x<=14 and -21<=y<=8:cells[x,y][i].append(record)
 City().apply_file(sys.argv[1],locations=True,idx='sparse_mem_array')
 pathlib.Path('city').mkdir(exist_ok=True)
 for (x,y),c in cells.items():json.dump(c,open(f'city/{x}_{y}.json','w'),ensure_ascii=False,separators=(',',':'))
