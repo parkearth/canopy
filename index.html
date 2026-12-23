@@ -6,16 +6,18 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <meta name="theme-color" content="#0c2033" />
+    <meta name="theme-color" content="#f7f2e4" />
     <title>森境臺北 · 選擇行政區</title>
     <link rel="manifest" href="app.webmanifest" />
-    <link rel="apple-touch-icon" href="192.png" />
+    <link rel="apple-touch-icon" href="180.png" />
     <link rel="stylesheet" href="entry.css" />
+    <link rel="icon" href="192.png" />
+    <link rel="stylesheet" href="ink.css" />
   </head>
-  <body>
+  <body class="book">
     <header>
       <img src="192.png" alt="" />森境臺北 <small>TAIPEI CANOPY</small
-      ><span>3.1</span>
+      ><span>3.2</span>
     </header>
     <main>
       <section>
@@ -47,19 +49,28 @@
             aria-label="臺北市 12 行政區"
           >
             <defs>
-              <linearGradient id="alloy" x1="0" x2=".85" y1="0" y2="1">
-                <stop stop-color="#f7ffff" />
-                <stop offset=".25" stop-color="#bdceda" />
-                <stop offset=".45" stop-color="#7f9aae" />
-                <stop offset=".64" stop-color="#c1d4e2" />
-                <stop offset=".82" stop-color="#eaf8ff" />
-                <stop offset="1" stop-color="#819fb4" />
-              </linearGradient>
-              <linearGradient id="blue" x1=".1" y1="0" x2=".8" y2="1">
-                <stop stop-color="#c2ffff" />
-                <stop offset=".42" stop-color="#63d8ff" />
-                <stop offset="1" stop-color="#3594e5" />
-              </linearGradient>
+              <filter id="wash" x="-10%" y="-10%" width="120%" height="120%">
+                <feTurbulence
+                  type="fractalNoise"
+                  baseFrequency=".00022"
+                  numOctaves="4"
+                  seed="13"
+                  result="cloud"
+                />
+                <feColorMatrix
+                  in="cloud"
+                  type="saturate"
+                  values="0"
+                  result="mono"
+                />
+                <feComposite
+                  in="mono"
+                  in2="SourceGraphic"
+                  operator="in"
+                  result="tint"
+                />
+                <feBlend mode="soft-light" in="SourceGraphic" in2="tint" />
+              </filter>
             </defs>
             <g id="base"></g>
             <g id="parts"></g>
@@ -76,10 +87,7 @@
         <button id="go" class="metal">載入行政區…</button>
       </aside>
     </main>
-    <footer>
-      臺北市民政局 · 國土測繪中心 · 臺北市工務局公園處　
-      /　政府資料開放授權條款第 1 版
-    </footer>
+    <footer>政府資料開放授權條款第 1 版</footer>
     <script type="module" src="entry.js"></script>
   </body>
 </html>

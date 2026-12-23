@@ -67,26 +67,26 @@ export function overview(s, v, rows, jump, cross, tell) {
   function draw() {
     dirty = false;
     if (box.hidden) return;
-    ctx.fillStyle = "#0b2134";
+    ctx.fillStyle = "#f4eddb";
     ctx.fillRect(0, 0, w, h);
     ctx.save();
     ctx.translate(w / 2 - x * m, h / 2 - z * m);
     ctx.scale(m, m);
     ctx.lineWidth = 1 / m;
     for (const p of paths) {
-      ctx.fillStyle = "#1c3b50";
+      ctx.fillStyle = "#e8deca";
       ctx.fill(p);
-      ctx.strokeStyle = "#65879b";
+      ctx.strokeStyle = "#7c8c80";
       ctx.stroke(p);
     }
     const ring = paths[zone.id - 1];
     ctx.save();
     ctx.clip(ring);
-    ctx.fillStyle = "#284d5d";
+    ctx.fillStyle = "#d3e0cb";
     ctx.fill(ring);
     if (bitmap) ctx.drawImage(bitmap, l, t, r - l, b - t);
     ctx.restore();
-    ctx.strokeStyle = "#a9ecff";
+    ctx.strokeStyle = "#244d44";
     ctx.lineWidth = 1.6 / m;
     ctx.stroke(ring);
     ctx.restore();
@@ -118,7 +118,7 @@ export function overview(s, v, rows, jump, cross, tell) {
     const [u, y] = pixel(v.target);
     ctx.beginPath();
     ctx.arc(u, y, 6, 0, Math.PI * 2);
-    ctx.fillStyle = "#ffce75";
+    ctx.fillStyle = "#d85c38";
     ctx.fill();
     ctx.strokeStyle = "#fff";
     ctx.lineWidth = 2;
@@ -142,19 +142,19 @@ export function overview(s, v, rows, jump, cross, tell) {
       img.height = Math.ceil((b - t) * k);
       const g = img.getContext("2d");
       g.setTransform(k, 0, 0, k, -l * k, -t * k);
-      g.fillStyle = "#284959";
+      g.fillStyle = "#e2dfc9";
       g.fillRect(l, t, r - l, b - t);
       for (const [water, p] of areas) {
-        g.fillStyle = water ? "#478eb3" : "#357866";
+        g.fillStyle = water ? "#80b7bd" : "#a5c497";
         g.fill(new Path2D("M" + p.join(" ") + "Z"));
       }
-      g.fillStyle = "#7590a2";
+      g.fillStyle = "#a4987f";
       for (let j = 0; j < buildings.length; j += 2)
         g.fillRect(buildings[j], buildings[j + 1], 7, 7);
       g.lineWidth = Math.max(5, 1 / k);
-      g.strokeStyle = "#91acbd9c";
+      g.strokeStyle = "#907e626c";
       for (const [, p] of features) g.stroke(new Path2D("M" + p.join(" ")));
-      g.fillStyle = "#83efbb";
+      g.fillStyle = "#216c58";
       const radius = Math.max(5, 1.8 / k);
       for (const a of rows)
         if (a[2] !== 2) g.fillRect(a[0], -a[1], radius, radius);
@@ -178,9 +178,14 @@ export function overview(s, v, rows, jump, cross, tell) {
     }
     $("near").textContent = s.gl ? "回 3D" : "回街廓";
     $("mapTitle").textContent =
-      zone.name + "　" + zone.n.toLocaleString() + " 株";
+      zone.name +
+      "　" +
+      zone.n.toLocaleString() +
+      " 株樹木 · " +
+      zone.lamps.toLocaleString() +
+      " 筆路燈";
     $("mapNote").textContent =
-      "綠點為樹籍，金點為視心。點區內看街廓，點鄰區切換。";
+      "綠點為樹籍，橘點為視心。點區內看街廓，點鄰區切換。";
     build();
   }
   function close() {

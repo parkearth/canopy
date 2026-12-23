@@ -13,9 +13,7 @@ function choose(d) {
     d.n.toLocaleString() +
     " 株樹木　·　" +
     d.lamps.toLocaleString() +
-    " 筆地面燈　·　" +
-    d.sites +
-    " 處調查點";
+    " 筆路燈";
 }
 async function start(d, p, options) {
   if (working) return;

@@ -1,0 +1,562 @@
+:root,
+body.book,
+body.walk,
+body.walk.night {
+  --ink: #203e38;
+  --fg: #213d37;
+  --mint: #c9dec3;
+  --gold: #ac492c;
+  --dim: #466257;
+  --edge: #42625355;
+  --paper: #fcf7e9;
+  --pen: #213f39;
+  --leaf: #255e52;
+  --rust: #ae4c30;
+  --serif:
+    "Kaiti TC", "STKaiti", "DFKai-SB", "BiauKai", "Songti TC",
+    "Noto Serif CJK TC", "PMingLiU", serif;
+  --chrome:
+    url(paper.svg), radial-gradient(ellipse at 70% 25%, #fffcef 34%, #ebe5cb);
+  --plate:
+    url(paper.svg), linear-gradient(120deg, #f9f1dc, #fffcf0 50%, #f7f3df);
+  --rim: 1px 2px 0 #2a47393d, 0 4px 9px #463e2521;
+  --dark:
+    url(paper.svg), linear-gradient(112deg, #225b51, #326f5b 54%, #20574f);
+  color: var(--pen);
+  color-scheme: light;
+}
+body.book {
+  background: var(--paper);
+  isolation: isolate;
+}
+.book:before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    url(paper.svg),
+    url(taipei.webp) center bottom/cover no-repeat;
+  z-index: -2;
+}
+.book:after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #fff9e96b, transparent 45%);
+}
+.book header,
+.book h1,
+.book .cap b,
+.walk .brand,
+.walk h2,
+.walk h3,
+.walk .stats b,
+.book #list b,
+.walk #dock span,
+.walk nav button {
+  font-family: var(--serif);
+  font-weight: 800;
+}
+.book header,
+.book section > small,
+.book h1,
+.book footer,
+#compass,
+#scale {
+  text-shadow:
+    0 0 5px #fffef3,
+    0 0 10px #fffeef,
+    1px 1px 0 #fffeef;
+}
+.book header {
+  border-bottom: 1px solid #274b3a73;
+  padding-bottom: 9px;
+}
+.book header img,
+body.walk .brand img {
+  filter: none;
+  box-shadow: none;
+  width: 46px;
+  border-radius: 48% 51% 45% 54%;
+  border: 1.3px solid var(--pen);
+}
+.book small,
+.book header span,
+.book footer,
+.book #compass,
+.book #scale,
+.book #note {
+  color: #284f46;
+}
+.book header span {
+  border: 1px solid var(--rust);
+  color: var(--rust);
+  transform: rotate(-4deg);
+  border-radius: 4px;
+  letter-spacing: 0.08em;
+  background: #fff6e581;
+}
+.book section > small {
+  color: #8d3c20;
+  font-weight: bold;
+}
+.book form,
+.book aside,
+.book #hits {
+  background: var(--plate);
+  border: 1px solid #365349bc;
+  box-shadow:
+    3px 5px 0 #66513620,
+    0 10px 28px #52452526;
+  border-radius: 7px 14px 8px 15px;
+}
+.book aside {
+  outline: 1px solid #83734556;
+  outline-offset: -6px;
+}
+.book form {
+  border-radius: 30px;
+}
+.book form:focus-within,
+:focus-visible {
+  outline: 2px solid #bb562e;
+  outline-offset: 2px;
+}
+.book form button {
+  width: 44px;
+  height: 44px;
+}
+.book .metal,
+.book #hits button:hover {
+  background: #dce6ce;
+  color: #174737;
+  border: 1px solid #6b8172;
+  box-shadow: none;
+}
+.book #hits button {
+  border-bottom: 1px dashed #99865d88;
+}
+body input::placeholder {
+  color: #536660;
+  opacity: 1;
+}
+.book #map {
+  background: radial-gradient(
+    closest-side,
+    #fffbeed6,
+    #fff9ec88 70%,
+    transparent
+  );
+}
+.book #map svg {
+  filter: drop-shadow(2px 3px 1px #49351d36);
+}
+.book #base {
+  stroke: #6e6657;
+  fill: #e4dcbf;
+  transform: translate(38px, 70px);
+  stroke-width: 60;
+}
+#parts path {
+  fill: #b6d3bc;
+  stroke: #2d493e;
+  stroke-width: 65;
+  stroke-linejoin: round;
+}
+#parts path:nth-child(3n + 2) {
+  fill: #d6daab;
+}
+#parts path:nth-child(4n) {
+  fill: #a9ccca;
+}
+#parts path:nth-child(5n) {
+  fill: #e9d2a1;
+}
+#parts path[aria-pressed="true"],
+#parts path:hover {
+  fill: #eaa373;
+  stroke: #993c20;
+  stroke-width: 110;
+  transform: translateY(-75px);
+}
+.book #names {
+  stroke: #f9f1d7;
+  stroke-width: 130;
+  fill: #1a3734;
+}
+.book #names text {
+  font-family: var(--serif);
+}
+.book #scale {
+  border-color: var(--pen);
+}
+.book #list button {
+  border: 1px dashed #67765b80;
+  border-radius: 7px 4px 8px 4px;
+  background: #fffdf45e;
+}
+.book #list button:hover {
+  background: #eee4be;
+}
+.book #list button[aria-pressed="true"] {
+  background: url(paper.svg), linear-gradient(112deg, #f5d7ac, #facba4);
+  color: #6c3019;
+  border: 1.3px solid #ae522b;
+  box-shadow: none;
+}
+.book #list button[aria-pressed="true"] b:after {
+  content: " ✦";
+  color: #b64c23;
+}
+.book #list b {
+  font-size: 17px;
+}
+.book #go {
+  background: var(--dark);
+  color: #fff9e5;
+  letter-spacing: 0.09em;
+  border-radius: 8px 19px 8px 17px;
+  border: 1px solid #173e33;
+  box-shadow: var(--rim);
+}
+.book footer {
+  width: fit-content;
+  margin-left: auto;
+  text-align: center;
+  background: #fffbedc9;
+  padding: 3px 13px;
+  border-radius: 3px;
+}
+.walk #vignette {
+  background:
+    url(paper.svg),
+    linear-gradient(#fff7dfd9, transparent 19%, transparent 78%, #f9f1dbaa);
+}
+.walk.night #vignette {
+  background:
+    url(paper.svg),
+    linear-gradient(#122239ad, transparent 22%, transparent 75%, #0c1a28c9);
+}
+.walk .brand,
+.walk .brand small,
+.walk #status,
+.walk footer,
+.walk footer a,
+.atlasHead,
+.atlasFoot,
+.atlasFoot small,
+#mapScale {
+  color: #143c34 !important;
+  text-shadow:
+    0 0 4px #ffffed,
+    0 0 9px #ffffef,
+    1px 1px 0 #fff9e8 !important;
+}
+.walk.night :is(.brand, .brand small, #status, footer, footer a) {
+  color: #fff7df !important;
+  text-shadow:
+    0 0 5px #06121c,
+    1px 1px 2px #06121c !important;
+}
+.walk #status {
+  font-weight: 750;
+  font-size: 12px;
+  background: none;
+}
+.walk #mapScale {
+  border-color: var(--ink);
+}
+body.walk :is(.glass, dialog, #guide:not(:empty), #panel, #clock) {
+  background: var(--plate) !important;
+  border: 1.4px solid #324537 !important;
+  color: var(--ink) !important;
+  box-shadow:
+    1px 3px 0 #453b2733,
+    0 10px 28px #15241938 !important;
+  border-radius: 15px 8px 18px 9px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.walk dialog::backdrop {
+  background: #26372866;
+  backdrop-filter: blur(3px);
+}
+.walk
+  :is(.glass, dialog)
+  :is(
+    small,
+    p,
+    span,
+    b,
+    h2,
+    h3,
+    strong,
+    label,
+    .line,
+    .eyebrow,
+    summary,
+    details,
+    div
+  ) {
+  color: var(--ink);
+  text-shadow: none;
+}
+.walk :is(.glass, dialog) :is(input, select, textarea) {
+  color-scheme: light;
+  color: var(--ink);
+  background: #fffcf4;
+  border: 1px solid #6e806e;
+  accent-color: #ab4c27;
+}
+body.walk
+  :is(#dock, .actions, #quick, nav, aside, #districtBar, #overview, #labels)
+  :is(button, a),
+body.walk #districtBar > * {
+  background: var(--chrome) !important;
+  color: var(--pen) !important;
+  box-shadow: var(--rim) !important;
+  border: 1.3px solid #32473e !important;
+  text-shadow: none !important;
+  border-radius: 49% 53% 48% 52%/53% 46% 55% 47%;
+  backdrop-filter: none !important;
+}
+body.walk #districtBar > *,
+body.walk #overview :is(button, a) {
+  border-radius: 16px 11px 17px 12px;
+  min-height: 40px;
+}
+body.walk
+  :is(#dock, .actions, #quick, nav, aside, #overview, #districtBar)
+  :is([aria-expanded="true"], button.active, #near, #across) {
+  background: #f3c9a1 url(paper.svg) !important;
+  border-color: #a44b2b !important;
+  color: #6f2a13 !important;
+}
+.walk .orb svg,
+.walk nav svg {
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  transform: rotate(-4deg);
+  filter: drop-shadow(1px 1px 0 #977b4850);
+}
+.walk .orb svg path,
+.walk nav svg path {
+  fill: #8ab79a66;
+}
+.walk #sky svg path,
+.walk #fauna svg path,
+.walk #home svg path {
+  fill: #efad7277;
+}
+.walk #dock .orb span {
+  font-size: 13px;
+}
+body.walk :is(#panel, #clock, dialog, #lens) :is(button, a) {
+  background: #f9f3df !important;
+  border: 1px solid #7d8971aa !important;
+  color: var(--ink) !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  border-radius: 10px 6px 11px 6px;
+}
+body.walk
+  :is(#panel, #clock, dialog)
+  :is(
+    button.active,
+    button.primary,
+    #switch31,
+    #changeZone,
+    #local32,
+    button[aria-pressed="true"]
+  ) {
+  background: var(--dark) !important;
+  color: #fff9e2 !important;
+  border-color: #235146 !important;
+}
+.walk :is(#close, #fold, #dismiss, #play) {
+  border-radius: 50% !important;
+}
+.walk #clock #sun,
+.walk #id31,
+.walk #plate31 div small:last-child {
+  color: #984525;
+}
+.walk #panel .line,
+.walk .stats,
+.walk .field32,
+.walk .group32,
+.walk .field32 div {
+  border-color: #95876770;
+}
+.walk #panel #plate31,
+.walk #spec31,
+.walk .group32[open] summary {
+  background: #e1ead6 url(paper.svg) !important;
+}
+.walk .group32 {
+  background: #ffffff52;
+}
+.walk #tiles31 canvas,
+.walk #full31,
+.walk #plate31 canvas {
+  mix-blend-mode: multiply;
+}
+.walk #mark,
+.walk #pin30 {
+  background: #f6c09b;
+  color: #522d1f;
+  border: 1px solid #8a472e;
+}
+.walk #scene canvas:first-child,
+.walk #atlas {
+  background: #f5ecd6;
+}
+.walk #atlas {
+  filter: sepia(0.09);
+}
+.walk #overview:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url(paper.svg);
+}
+.walk #mapTitle {
+  text-align: center;
+  font-size: 13px;
+}
+@media (max-width: 850px) {
+  .book:before {
+    background:
+      url(paper.svg),
+      url(taipei.webp) 28% 24% / auto 76dvh no-repeat,
+      #faf3df;
+  }
+  .book header img {
+    width: 35px;
+  }
+  .book header {
+    gap: 7px;
+    white-space: nowrap;
+  }
+  .book header small {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+  .book h1 {
+    font-size: 24px;
+  }
+  .book aside {
+    padding: 14px;
+  }
+  .book #list b {
+    font-size: 14px;
+  }
+  .book #list button {
+    height: 44px;
+  }
+  .book svg {
+    height: clamp(255px, 38dvh, 420px);
+  }
+}
+@media (max-width: 370px) {
+  .book header small {
+    font-size: 9px;
+  }
+  .book #list b {
+    font-size: 12px;
+  }
+  .book #list button[aria-pressed="true"] b:after {
+    content: "";
+  }
+}
+.walk #clock #wx {
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.45;
+  padding: 6px;
+  border: 0 !important;
+  background: transparent !important;
+}
+.walk #clock :is(#night, #live) {
+  flex-shrink: 0;
+  min-height: 36px;
+}
+.walk .atlasHead > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding-inline: 10px !important;
+}
+.walk .atlasHead #mapTitle {
+  white-space: normal;
+  flex: 1 1 auto;
+  text-wrap: balance;
+  padding: 0 !important;
+  word-break: keep-all;
+}
+.walk #guide {
+  color: var(--pen);
+  text-shadow: none;
+}
+.walk #dock .orb svg {
+  width: 25px;
+  height: 25px;
+  stroke-width: 1.45;
+}
+.walk #dock .orb svg path:last-child {
+  fill: none;
+}
+.walk #dock #sky svg path:first-child {
+  fill: #efab59;
+}
+.walk #tools svg path:nth-child(2) {
+  fill: #d58351;
+}
+.walk #districtBar > * {
+  white-space: nowrap;
+}
+.walk #content details[open] > summary {
+  color: #753620;
+}
+.walk #tiles31 button,
+.walk #panel #plate31,
+.walk #spec31 {
+  isolation: isolate;
+}
+.walk #results button small {
+  color: #455e52;
+}
+.book #map #parts {
+  filter: url(#wash);
+}
+.book #map #names {
+  font-size: 865px;
+}
+.book form button {
+  font-family: var(--serif);
+}
+@media (max-width: 850px) {
+  .book:before {
+    background:
+      url(paper.svg),
+      url(taipei.webp) 3% 27% / auto 69dvh no-repeat,
+      #faf3df;
+  }
+  .book #map #names {
+    font-size: 920px;
+  }
+  .book #compass,
+  .book #scale {
+    font-weight: bold;
+  }
+}
+@media (max-width: 360px) {
+  .walk .atlasHead {
+    font-size: 12px;
+  }
+  .walk #mapTitle {
+    font-size: 11px;
+  }
+}

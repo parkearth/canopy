@@ -3,7 +3,7 @@ import fs from "node:fs";
 const months = Array.from({ length: 12 }, (_, i) => i + 1);
 const rows = [
   [
-    "排名",
+    "圖鑑編號",
     "樹籍名稱",
     "辨識特徵",
     "樹形",

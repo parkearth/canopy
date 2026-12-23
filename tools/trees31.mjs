@@ -9,15 +9,15 @@ for (const row of rows)
     let name = dict[row[6]];
     counts.set(name, (counts.get(name) || 0) + 1);
   }
-assert.equal(byName.size, 100);
+assert.equal(byName.size, 480);
 assert.deepEqual(
   [...counts.values()].sort((a, b) => b - a).slice(0, 100),
-  profiles.map((p) => counts.get(p.name)),
+  profiles.slice(0, 100).map((p) => counts.get(p.name)),
 );
 const sum = profiles.reduce((n, p) => n + counts.get(p.name), 0);
-assert.equal(sum, 165321);
+assert.equal(sum, 174744);
 const frames = JSON.parse(fs.readFileSync("plates/frames.json"));
-assert.equal(frames.length, 100);
+assert.equal(frames.length, 480);
 for (const [i, p] of frames.entries()) {
   const area =
     Math.abs(

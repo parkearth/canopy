@@ -4,7 +4,7 @@ import fs from "node:fs";
 const W = 1402,
   H = 1122,
   out = [];
-for (let k = 0; k < 5; k++) {
+for (let k = 0; k < 24; k++) {
   const pixels = execFileSync(
     "convert",
     ["plates/" + k + ".webp", "-depth", "8", "gray:-"],

@@ -1,5 +1,6 @@
+import { traits, field } from "./traits.js";
 import { byName, profiles, phase, species } from "./botany.js";
-import { botanical } from "./arbor.js";
+import { botanical, barkSample } from "./arbor.js";
 import * as T from "./vendor/three.module.min.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import { $ } from "./util.js";
@@ -64,8 +65,8 @@ export function describe(t, m) {
 }
 export function library(modal, m) {
   modal(
-    "成樹圖鑑 · 100",
-    '<input id="filter31" placeholder="輸入樹名或特徵，例如 氣根"><div id="tiles31"></div><small>AI 生成代表樹形，非現地照片。排序依全市樹籍原名稱筆數。</small>',
+    "成樹圖鑑 · " + profiles.length + "",
+    '<input id="filter31" placeholder="輸入樹名或特徵，例如 氣根"><div id="tiles31"></div><small>AI 生成代表樹形，非現地照片。含別名與類型示意，未經逐種鑑定。</small>',
   );
   const tiles = $("tiles31");
   let observer = new IntersectionObserver((entries) => {
@@ -79,7 +80,11 @@ export function library(modal, m) {
     const q = $("filter31").value.trim().replaceAll("台", "臺");
     observer.disconnect();
     tiles.replaceChildren();
-    for (const p of profiles.filter((p) => (p.name + p.mark).includes(q))) {
+    for (const p of profiles.filter((p) =>
+      (p.name + p.mark + traits(p).flat().join(""))
+        .replaceAll("台", "臺")
+        .includes(q),
+    )) {
       const b = document.createElement("button");
       b.innerHTML =
         '<canvas data-n="' +
@@ -95,7 +100,7 @@ export function library(modal, m) {
       tiles.append(b);
       observer.observe(b.firstChild);
     }
-    if (!tiles.childNodes.length) tiles.textContent = "前 100 項中查無此名稱";
+    if (!tiles.childNodes.length) tiles.textContent = "圖鑑中查無此名稱";
   }
   $("filter31").oninput = list;
   list();
@@ -106,10 +111,12 @@ export function library(modal, m) {
 function show(p, modal, m) {
   active?.();
   modal(
-    p.name + "　" + pad(p.index) + "/100",
+    p.name + "　" + pad(p.index) + "/" + profiles.length,
     '<div class="row"><button id="pre31">‹ 上一種</button><button id="all31">全部圖鑑</button><button id="next31">下一種 ›</button></div><div id="spec31"><canvas id="full31"></canvas></div><p id="id31">' +
       p.mark +
-      '</p><div class="row"><button id="switch31">旋轉 3D 模型</button><button id="peak31">特色月份</button></div><div id="months31">' +
+      "</p>" +
+      field(p) +
+      '<div class="row"><button id="switch31">旋轉 3D 模型</button><button id="peak31">特色月份</button></div><div id="months31">' +
       Array.from(
         { length: 12 },
         (_, i) => "<button>" + (i + 1) + "月</button>",
@@ -121,8 +128,15 @@ function show(p, modal, m) {
   dialog.scrollTop = 0;
   $("content").scrollTop = 0;
   plate(p, $("full31"));
-  $("pre31").onclick = () => show(profiles[(p.index + 99) % 100], modal, m);
-  $("next31").onclick = () => show(profiles[(p.index + 1) % 100], modal, m);
+  const fieldBox = $("bark32").parentElement;
+  fieldBox.ontoggle = () => {
+    if (fieldBox.open) barkSample(p, fieldBox.querySelector("canvas"));
+  };
+
+  $("pre31").onclick = () =>
+    show(profiles[(p.index + profiles.length - 1) % profiles.length], modal, m);
+  $("next31").onclick = () =>
+    show(profiles[(p.index + 1) % profiles.length], modal, m);
   $("all31").onclick = () => {
     active?.();
     library(modal, m);
@@ -249,7 +263,9 @@ function show(p, modal, m) {
         : p.name === "臺灣欒樹"
           ? 10
           : p.flowers === "-"
-            ? 6
+            ? p.fruits === "-"
+              ? 6
+              : parseInt(p.fruits[0], 16)
             : parseInt(p.flowers[Math.floor(p.flowers.indexOf(":") / 2)], 16),
     );
   [...$("months31").children].forEach(

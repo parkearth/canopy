@@ -431,3 +431,89 @@ body dialog #months31 button[aria-pressed="true"]:not(#changeZone) {
 #plate31 canvas {
   min-height: 96px;
 }
+
+#detail[hidden] {
+  display: none !important;
+}
+body nav:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  width: fit-content;
+}
+.group32 {
+  margin: 9px 0;
+  background: #93caf513;
+  border-radius: 18px;
+  border: 1px solid #b9dbf53b;
+  overflow: hidden;
+}
+.group32 summary {
+  cursor: pointer;
+  padding: 14px;
+  color: #e0f4ff;
+  font-size: 15px;
+  font-weight: 650;
+}
+.group32[open] summary {
+  background: #92d4ff24;
+}
+.group32 button {
+  width: 100%;
+  text-align: left;
+}
+#embed32 iframe {
+  display: block;
+  width: 100%;
+  height: clamp(230px, 45dvh, 490px);
+  border: 0;
+  border-radius: 18px;
+  margin-top: 12px;
+}
+#content :is(#local32, #gps32, #online32) {
+  width: 100%;
+  margin: 5px 0;
+}
+#local32 {
+  background: linear-gradient(130deg, #eafaff, #9bd3fc);
+  color: #10304c;
+}
+.field32 {
+  font-size: 14px;
+  color: #d5eaf8;
+  margin: 0 0 12px;
+  border: 1px solid #bce7ff40;
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+.field32 summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.field32 div {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid #d5eaf820;
+}
+.field32 i {
+  display: inline-block;
+  width: 0.86em;
+  height: 0.86em;
+  margin-right: 8px;
+  border-radius: 50%;
+}
+.field32 small {
+  display: block;
+  margin: 7px 0;
+}
+#bark32 {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  margin-top: 9px;
+}
+.field32 div span {
+  max-width: 75%;
+  text-align: right;
+}

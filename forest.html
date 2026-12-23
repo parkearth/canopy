@@ -6,15 +6,17 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <meta name="theme-color" content="#93c8ea" />
-    <title>森境臺北 ・ Taipei Canopy 3.1</title>
+    <meta name="theme-color" content="#f7f2e4" />
+    <title>森境臺北 ・ Taipei Canopy 3.2</title>
     <link rel="modulepreload" href="vendor/three.module.min.js" />
     <link rel="manifest" href="app.webmanifest" />
-    <link rel="apple-touch-icon" href="192.png" />
+    <link rel="apple-touch-icon" href="180.png" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="metal.css" />
+    <link rel="icon" href="192.png" />
+    <link rel="stylesheet" href="ink.css" />
   </head>
-  <body>
+  <body class="walk">
     <div id="districtBar">
       <a id="district" href="./">選區</a><button id="full">全區 ⤢</button
       ><button id="across" hidden></button>
@@ -33,7 +35,7 @@
           <button id="minus">−</button><button id="fit">全區</button
           ><button id="plus">＋</button>
         </div>
-        <small>© OpenStreetMap contributors · 國土測繪中心</small>
+        <small>© OpenStreetMap contributors</small>
       </div>
       <div id="mapScale"></div>
     </section>
@@ -43,7 +45,7 @@
     <header>
       <div class="brand">
         <img src="192.png" width="42" alt="" />
-        <div>森境臺北<small>TAIPEI CANOPY　3.1</small></div>
+        <div>森境臺北<small>TAIPEI CANOPY　3.2</small></div>
       </div>
       <div class="actions">
         <button
@@ -112,7 +114,9 @@
         aria-expanded="false"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg
+          <path d="M21.5 12C21 24 2 25 2.5 12 2.8-.6 21.7-.7 21.5 12Z" />
+          <path d="M17.5 6.4 13.8 14 6.4 17.7 10 10Z" />
+          <path d="M10 10 14 14M12 2v2m0 16v2M2 12h2m16 0h2" /></svg
         ><span>探索</span></button
       ><button
         id="sky"
@@ -124,7 +128,10 @@
         aria-expanded="false"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2" /></svg
+          <path d="M17 12C17 18.6 7 19 6.8 12 6.6 5 16.8 5.4 17 12Z" />
+          <path
+            d="M12 1v3m-.2 16v3M1 12h3m16 0h3M4.4 4l2 2.4m11.3 11.2 2 2.5M4 20l2.5-2.4M17.6 6.5 20 4"
+          /></svg
         ><span>日照</span></button
       ><button
         id="view"
@@ -136,8 +143,9 @@
         aria-expanded="false"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 12Q11-2 22 12 12 26 2 12Z" />
           <path
-            d="M2 8V4h5m10 0h5v4M2 16v4h5m10 0h5v-4M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"
+            d="M16 12C16 17.3 8 17.5 8 12 8 6.5 16 7.1 16 12ZM11 13l2-2"
           /></svg
         ><span>視角</span></button
       ><button
@@ -150,7 +158,10 @@
         aria-expanded="false"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3" /></svg
+          <path d="M5 3.2 19 3 19.5 21 5 21.2Z" />
+          <path
+            d="M3 6h4m-4 4h4m-4 4h4m-4 4h4M10 16Q8 9 16 7q1 8-6 9l4-5M10 16l-1 2"
+          /></svg
         ><span>詳情</span>
       </button>
     </div>
@@ -196,12 +207,6 @@
     <footer>
       <span id="engine"></span> ·
       <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> ·
-      <a
-        href="https://data.taipei/dataset/detail?id=7a49d00c-a5ff-4a6b-be9e-aaa6dc1ff7e8"
-        target="_blank"
-        >臺北市工務局公園處</a
-      >
-      ·
       <a href="https://www.openstreetmap.org/copyright" target="_blank"
         >© OpenStreetMap contributors</a
       >

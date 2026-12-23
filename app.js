@@ -112,6 +112,7 @@ function tell(t) {
   notice = setTimeout(() => text("guide", ""), 3500);
 }
 function modal(title, h) {
+  $("content").scrollTop = 0;
   text("title", title);
   $("content").innerHTML = h;
   if (!$("content").parentElement.open) $("content").parentElement.showModal();
@@ -497,13 +498,14 @@ async function load(x, z) {
       (r[2] === 2 ? s.pits : raw).push(info(r));
   if (s.sel && Math.hypot(s.sel.x - x, s.sel.z - z) > 350) s.sel = null;
   if (
-    s.a &&
+    (s.a || s.b) &&
     [s.a, s.b].some(
       (p) => p && Math.max(Math.abs(p.x - x), Math.abs(p.z - z)) > 470,
     )
   ) {
     s.a = s.b = null;
     s.routes = [];
+    action = "";
     tell("已離開步行分析範圍");
     if (s.mode === 0) walk();
   }
@@ -532,14 +534,10 @@ let worker,
 function status() {
   text(
     "status",
-    (s.missed ? "街廓不全 · " : "") +
+    "樹木 " +
       raw.length.toLocaleString() +
-      " 株 · " +
-      (s.lampError
-        ? "路燈未載入"
-        : s.lamps.length.toLocaleString() + " 筆地面燈") +
-      " · " +
-      s.source,
+      " 株　·　路燈 " +
+      (s.lampError ? "—" : s.lamps.length.toLocaleString() + " 筆"),
   );
 }
 function models(stamp) {
@@ -624,50 +622,126 @@ function stats(pairs) {
   );
 }
 function external(t) {
-  let [a, b] = geo(t),
-    q = a.toFixed(6) + "%2C" + b.toFixed(6),
-    d = 0.0013;
   return (
-    '<div class="row">' +
-    [
-      [
-        "步行 ↗",
-        "https://www.google.com/maps/dir/?api=1&destination=" +
-          q +
-          "&travelmode=walking",
-      ],
-      [
-        "街景 ↗",
-        "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + q,
-      ],
-      [
-        "國土 3D ↗",
-        "https://3dmaps.nlsc.gov.tw/FrontMap/?lu=" +
-          (a + d) +
-          "," +
-          (b - d) +
-          "&ru=" +
-          (a + d) +
-          "," +
-          (b + d) +
-          "&rd=" +
-          (a - d) +
-          "," +
-          (b + d) +
-          "&ld=" +
-          (a - d) +
-          "," +
-          (b - d),
-      ],
-    ]
-      .map(
-        ([n, u]) =>
-          '<a rel="noopener" target="_blank" href="' + u + '">' + n + "</a>",
-      )
-      .join("") +
-    "</div>"
+    '<div class="row"><button data-visit="walk" data-x="' +
+    t.x +
+    '" data-z="' +
+    t.z +
+    '">步行</button><button data-visit="street" data-x="' +
+    t.x +
+    '" data-z="' +
+    t.z +
+    '">街景</button></div>'
   );
 }
+import { openAngle } from "./detail.js";
+import { mapsEmbedKey } from "./config.js";
+function embed(kind, p) {
+  const q = geo(p).join(",");
+  const params = new URLSearchParams({
+    key: mapsEmbedKey,
+    language: "zh-TW",
+    ...(kind === "street"
+      ? { location: q, radius: "75", source: "outdoor" }
+      : {
+          destination: q,
+          origin: $("origin32").value.trim(),
+          mode: "walking",
+        }),
+  });
+  if (kind !== "street" && !params.get("origin")) return $("origin32").focus();
+  const frame = document.createElement("iframe");
+  frame.title = kind === "street" ? "Google 街景" : "Google 步行路線";
+  frame.referrerPolicy = "strict-origin-when-cross-origin";
+  frame.src =
+    "https://www.google.com/maps/embed/v1/" +
+    (kind === "street" ? "streetview" : "directions") +
+    "?" +
+    params;
+  frame.allowFullscreen = true;
+  $("embed32").replaceChildren(frame);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-visit]");
+  if (!b) return;
+  const p = { x: +b.dataset.x, z: +b.dataset.z },
+    street = b.dataset.visit === "street";
+  const localOption = street
+    ? s.gl
+      ? '<button id="local32">進入 3D 街道</button><p>模擬街道視角，可雙指旋轉。按「詳情」重開卡片。</p>'
+      : '<button id="local32">在平面圖定位</button>'
+    : '<button id="local32">在原圖點選起點</button><button id="gps32">以我的位置為起點</button><p>已設好終點。限目前街廓，按附近路網估算，請依現場通行狀況行走。</p>';
+  modal(
+    street ? "街景" : "步行",
+    localOption +
+      (mapsEmbedKey
+        ? "<hr>" +
+          (street
+            ? ""
+            : '<input id="origin32" placeholder="輸入出發地址" aria-label="出發地址">') +
+          '<button id="online32">' +
+          (street ? "Google 實景" : "Google 步行路線") +
+          '</button><small>點選後將查詢位置傳至 Google。若無影像或路線，請使用上方原圖功能。</small><div id="embed32"></div>'
+        : street
+          ? "<small>本站未設定 Google 街景，3D 畫面為模型模擬。</small>"
+          : ""),
+  );
+  if (mapsEmbedKey) $("online32").onclick = () => embed(b.dataset.visit, p);
+  function begin(a) {
+    close();
+    mode(-1);
+    s.b = p;
+    s.a = a;
+    s.ri = 0;
+    mode(0);
+    action = a ? "" : "start32";
+    walk();
+    const c = a ? { x: (a.x + p.x) / 2, z: (a.z + p.z) / 2 } : p;
+    v.fly(c, a ? clamp(dist(a, p) * 1.9, 160, 670) : 350, 0, 0.1, true);
+    if (!a) tell("已鎖定終點，請在原圖點選起點");
+  }
+  $("local32").onclick = () => {
+    if (!street) return begin(null);
+    close();
+    if (!$("panel").hidden) $("restore").click();
+    v.fly(
+      p,
+      s.gl ? 15 : 90,
+      s.gl ? openAngle(p, 15, s) : 0,
+      s.gl ? 1.46 : 0.05,
+      true,
+    );
+    tell(s.gl ? "3D 模擬街道 · 按詳情重開卡片" : "已定位");
+  };
+  if (!street)
+    $("gps32").onclick = () => {
+      const el = $("gps32");
+      if (!navigator.geolocation) {
+        el.textContent = "定位不可用，請點選起點";
+        return;
+      }
+      el.textContent = "定位中…";
+      el.disabled = true;
+      const fail = () => {
+        el.textContent = "無法定位或超出街廓，請點選起點";
+        el.disabled = false;
+      };
+      navigator.geolocation.getCurrentPosition(
+        ({ coords: c }) => {
+          if (!el.isConnected || !el.closest("dialog").open) return;
+          const a = local(c.latitude, c.longitude);
+          if (Math.max(Math.abs(a.x - s.cx), Math.abs(a.z - s.cz)) > 465)
+            return fail();
+          begin(a);
+        },
+        fail,
+        { timeout: 9000, enableHighAccuracy: true },
+      );
+    };
+});
+document
+  .querySelector("dialog")
+  .addEventListener("close", () => $("embed32")?.replaceChildren());
 async function select(t, fly = false) {
   if (!t) return;
   if (s.mode !== 3) mode(-1, true);
@@ -705,7 +779,7 @@ async function select(t, fly = false) {
         ],
       ]) +
       external(t) +
-      '<div class="row"><button id="detail">紀錄</button>' +
+      '<div class="row"><button id="detail" hidden>紀錄</button>' +
       (s.gl && !pit ? '<button id="focus">近看</button>' : "") +
       (!pit && !t.plan
         ? '<button id="collect" class="primary">' +
@@ -717,7 +791,8 @@ async function select(t, fly = false) {
       "　" +
       t.id,
   );
-  if (!pit && !card(t, +s.date.slice(5, 7), modal)) portrait(t.name, modal);
+  if (!pit && !card(t, +s.date.slice(5, 7), modal))
+    $("portrait").textContent = "樹籍名稱待核，暫無成樹示意。";
   on("focus", () => {
     v.inspect(t);
     clearCard();
@@ -761,6 +836,13 @@ function tap(p, t, lamp) {
     if (Math.max(Math.abs(p.x - s.cx), Math.abs(p.z - s.cz)) > 465)
       return tell("請先將位置移至畫面中心附近");
     if (action === "plant") return plant(p);
+    if (action === "start32") {
+      s.a = p;
+      action = "";
+      walk();
+      sun();
+      return;
+    }
     s[action] = p;
     action = action === "a" ? "b" : "";
     walk();
@@ -808,30 +890,7 @@ function tap(p, t, lamp) {
   if (t) return select(t);
   if (s.mode === 3) return tell("請先選擇「點地植樹」或點選樹冠");
   if (s.mode === 0) return;
-  let b =
-    s.build && s.bld.find((r) => (r[2] || s.guess) && contains(r[3], p.x, p.z));
   mode(-1);
-  if (b)
-    panel(
-      "建築物輪廓",
-      (b[2] === 3 ? "<p>都發局 2025 · 節點物件 " : "<p>OSM Way ") +
-        b[0] +
-        "<br>模型高度 " +
-        b[1] +
-        " m · " +
-        ["無高度，以 9 m 示意", "樓層 × 3.2 m", "OSM 高度標記", "I3S 幾何高差"][
-          b[2]
-        ] +
-        "</p>" +
-        external(p) +
-        (s.gl ? '<button id="front">近看立面</button>' : ""),
-      "CITY  /  BUILDING",
-    );
-  if (b && s.gl)
-    on("front", () => {
-      v.facade(b);
-      clearCard();
-    });
 }
 function mode(i, skip = false) {
   if (s.mode === 1 && i !== 1) stopLens();
@@ -850,28 +909,31 @@ function mode(i, skip = false) {
   }
   document
     .querySelectorAll("nav button")
-    .forEach((b, j) => b.classList.toggle("active", j === i));
+    .forEach((b, j) => b.classList.toggle("active", +b.dataset.mode === i));
   if (i >= 0) [walk, lens, season, sim, pulse, hunter][i]();
   if (ready && !skip) sun();
 }
 document.querySelector("nav").innerHTML = labels
-  .map(
-    (l, i) =>
-      '<button><svg viewBox="0 0 24 24"><path d="' +
-      paths[i] +
-      '"/></svg>' +
-      l +
-      "</button>",
+  .map((l, i) =>
+    [3, 4].includes(i)
+      ? ""
+      : '<button data-mode="' +
+        i +
+        '"><svg viewBox="0 0 24 24"><path d="' +
+        paths[i] +
+        '"/></svg>' +
+        l +
+        "</button>",
   )
   .join("");
 document
   .querySelectorAll("nav button")
-  .forEach((b, i) => (b.onclick = () => ready && mode(i)));
+  .forEach((b, i) => (b.onclick = () => ready && mode(+b.dataset.mode)));
 function walk() {
   panel(
     "追逐樹蔭",
     '<div class="row"><button id="a" class="' +
-      (action === "a" ? "active" : "") +
+      (action === "a" || action === "start32" ? "active" : "") +
       '">① 點地選起點</button><button id="b" class="' +
       (action === "b" ? "active" : "") +
       '">② 點地選終點</button></div><button id="example">試走大安森林公園 ↗</button><div id="routes"></div><p>取鄰近路網節點，限同一街區。推估樹冠與建物遮蔭，不保證人行道可通行。請依現場標誌行走。</p>',
@@ -879,7 +941,7 @@ function walk() {
   );
   for (let k of ["a", "b"])
     on(k, () => {
-      action = k;
+      action = k === "a" && s.b ? "start32" : k;
       walk();
       tell("請點地圖選擇" + (k === "a" ? "起點" : "終點"));
     });
@@ -914,12 +976,14 @@ function routeResults() {
   $("routes").innerHTML =
     !s.a || !s.b
       ? "<p>" +
-        (s.a ? "已選起點，請點選終點。" : "選擇起終點或試走範例。") +
+        (s.a
+          ? "已選起點，請點選終點。"
+          : !s.b
+            ? "選擇起終點或試走範例。"
+            : "已選終點，請點地圖選起點。") +
         "</p>"
       : !s.routes.length
-        ? "<p>" +
-          (s.sun.y <= 0 ? "請切換到白天" : "60 m 內無可連通節點，請重選。") +
-          "</p>"
+        ? "<p>" + "60 m 內無可連通節點，請重選。" + "</p>"
         : s.routes
             .map(
               (r, i) =>
@@ -933,9 +997,10 @@ function routeResults() {
                 Math.round(r.length) +
                 " m　" +
                 Math.ceil(r.length / 75) +
-                " 分　遮蔭 " +
-                Math.round(r.cover * 100) +
-                "%</button></div>",
+                (s.sun.y > 0
+                  ? " 分　遮蔭 " + Math.round(r.cover * 100) + "%"
+                  : " 分　夜間") +
+                "</button></div>",
             )
             .join("") +
           "<small>起終點接路距離 " +
@@ -964,7 +1029,7 @@ function season() {
           (i + 1) +
           " 月</button>",
       ).join("") +
-      '</div><p>前 100 個樹籍名稱依月模擬葉量、花果與樹影。非現地花況。</p><button id="seasons31">成樹圖鑑 · 100</button><p></p><button id="sound">' +
+      '</div><p>已建檔的樹籍名稱依月模擬葉量、花果與樹影。非現地花況。</p><button id="seasons31">成樹圖鑑 · 480</button><p></p><button id="sound">' +
       (breeze ? "關閉風聲" : "開啟風聲") +
       "</button>",
     "03　/　SEASONS",
@@ -1291,50 +1356,79 @@ async function wildIndex() {
       box = $("results");
     box.textContent =
       rows.length + " 筆 · " + new Set(rows.map((o) => o.r[0])).size + " 種";
-    let offset = 0;
-    function more() {
-      for (const { a, r, i, d } of rows.slice(offset, offset + 40)) {
-        const b = document.createElement("button");
-        b.innerHTML =
-          esc(r[0]) +
-          " · " +
-          zones[a.zone - 1].name +
-          " · " +
-          r[3] +
-          " 隻<small>" +
-          r[2] +
-          "　距視心 " +
-          Math.round(d) +
-          " m</small>";
-        b.onclick = async () => {
-          close();
-          if (a.zone !== zone.id)
-            return cross(zones[a.zone - 1], a, false, {
-              animal: a.num,
-              row: i,
-            });
-          mode(-1);
-          s.wild = true;
-          a.index = i;
-          s.sites = [a, ...s.sites.filter((t) => t !== a)];
-          v.fly(a, 130, -0.35, 0.78, true);
-          await load(a.x, a.z);
-          animalCard(a);
-        };
-        box.append(b);
+    const kinds = {
+      bird: "一般鳥類",
+      egret: "鷺科與涉禽",
+      duck: "雁鴨與水鳥",
+      hawk: "猛禽",
+      turtle: "龜類",
+      snake: "蛇類",
+    };
+    for (const [code, title] of Object.entries(kinds)) {
+      const group = rows.filter((o) => o.r[1] === code);
+      if (!group.length) continue;
+      const body = document.createElement("details");
+      body.className = "group32";
+      body.innerHTML =
+        "<summary>" +
+        title +
+        "　" +
+        new Set(group.map((o) => o.r[0])).size +
+        " 種 · " +
+        group.length +
+        " 筆</summary>";
+      box.append(body);
+      let offset = 0;
+      function more() {
+        for (const { a, r, i, d } of group.slice(offset, offset + 30)) {
+          const b = document.createElement("button");
+          b.innerHTML =
+            esc(r[0]) +
+            " · " +
+            zones[a.zone - 1].name +
+            " · " +
+            r[3] +
+            " 隻<small>" +
+            r[2] +
+            "　距視心 " +
+            Math.round(d) +
+            " m</small>";
+          b.onclick = async () => {
+            close();
+            if (a.zone !== zone.id)
+              return cross(zones[a.zone - 1], a, false, {
+                animal: a.num,
+                row: i,
+              });
+            mode(-1);
+            s.wild = true;
+            a.index = i;
+            s.sites = [a, ...s.sites.filter((t) => t !== a)];
+            v.fly(a, 130, -0.35, 0.78, true);
+            await load(a.x, a.z);
+            animalCard(a);
+          };
+          body.append(b);
+        }
+        offset += 30;
+        if (group.length > offset) {
+          const b = document.createElement("button");
+          b.textContent = "更多紀錄";
+          b.onclick = () => {
+            b.remove();
+            more();
+          };
+          body.append(b);
+        }
       }
-      offset += 40;
-      if (rows.length > offset) {
-        const b = document.createElement("button");
-        b.textContent = "更多紀錄";
-        b.onclick = () => {
-          b.remove();
-          more();
-        };
-        box.append(b);
+      body.ontoggle = () => {
+        if (body.open && !offset) more();
+      };
+      if (q) {
+        body.open = true;
+        more();
       }
     }
-    more();
   }
   $("query").oninput = list;
   list();
@@ -1343,7 +1437,7 @@ on("fauna", wildIndex);
 function search(saved = false) {
   modal(
     saved ? "收藏圖鑑" : "探索臺北",
-    '<input id="query" placeholder="路名、公園、樹種或編號"><div class="tags"><button id="guide31">成樹圖鑑 · 100</button>' +
+    '<input id="query" placeholder="路名、公園、樹種或編號"><div class="tags"><button id="guide31">成樹圖鑑 · 480</button>' +
       [zone.park, "仁愛路四段", "臺北101", "青年公園", "山櫻花"]
         .map((k, i) => '<button id="poi' + i + '">' + k + "</button>")
         .join("") +
@@ -1644,8 +1738,8 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 3.1",
-    '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇六項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。國土 3D 另開。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。街景精細範圍約 1.05 km 見方。點全區可看行政區總覽。區界由國土測繪中心提供，門牌來自臺北市民政局。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
+    "森境臺北 3.2",
+    '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇四項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。步行與街景可在原頁操作。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。街景精細範圍約 1.05 km 見方。點全區可看行政區總覽。區界由國土測繪中心提供，門牌來自臺北市民政局。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );
 $("content").addEventListener("click", (e) => {

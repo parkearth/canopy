@@ -389,12 +389,32 @@ export function botanical(list, patch = () => {}, studio = false) {
         trunk.push(q);
       }
       if (palm) {
-        const n = stems > 1 ? 10 : p.name === "酒瓶椰子" ? 8 : 19;
+        const traveller = p.name === "旅人蕉";
+        const n = traveller
+          ? 13
+          : stems > 1
+            ? 10
+            : p.name === "酒瓶椰子"
+              ? 8
+              : 19;
         for (let i = 0; i < n; i++) {
-          const a = i * 2.4,
+          const a = traveller ? yaw + (i < 6 ? Math.PI : 0) : i * 2.4,
             f = i / n,
             b = offset(prev, a, r * 0.46, h * (0.13 - 0.12 * f)),
             end = offset(prev, a, r * (0.52 + 0.5 * f), h * (0.25 - 0.39 * f));
+          if (traveller) {
+            const angle = (i - 6) * 0.235,
+              dist = Math.abs(Math.sin(angle));
+            b.copy(
+              offset(prev, a, r * dist * 0.58, h * 0.31 * Math.cos(angle)),
+            );
+            end.copy(
+              offset(prev, a, r * dist * 1.15, h * 0.6 * Math.cos(angle)),
+            );
+            rod(prev, b, W * 0.24, "grey", green);
+            leaf(b, end, r * 0.6, end.distanceTo(b) * 1.5, yaw, 1.2);
+            continue;
+          }
           rod(prev, b, W * 0.105, "grey", green);
           const len = end.distanceTo(b);
           leaf(
@@ -585,4 +605,26 @@ export function botanical(list, patch = () => {}, studio = false) {
     root.add(m);
   }
   return root;
+}
+export function barkSample(p, canvas) {
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(texture(p.bark, true).image, 0, 0, 512, 110, 0, 0, 512, 110);
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = barkTone[p.bark];
+  ctx.fillRect(0, 0, 512, 110);
+  ctx.globalCompositeOperation = "source-over";
+  if (p.bark === "thorn")
+    for (let i = 0; i < 20; i++) {
+      const x = (i * 181) % 495,
+        y = ((i * 53) % 90) + 12;
+      const grad = ctx.createLinearGradient(x - 10, y, x + 14, y);
+      grad.addColorStop(0, "#3e301a");
+      grad.addColorStop(1, "#bbad92");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(x - 9, y + 7);
+      ctx.lineTo(x + 4, y - 11);
+      ctx.lineTo(x + 8, y + 6);
+      ctx.fill();
+    }
 }
