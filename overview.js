@@ -67,22 +67,22 @@ export function overview(s, v, rows, jump, cross, tell) {
   function draw() {
     dirty = false;
     if (box.hidden) return;
-    ctx.fillStyle = "#f4eddb";
+    ctx.fillStyle = "#f1f7fb";
     ctx.fillRect(0, 0, w, h);
     ctx.save();
     ctx.translate(w / 2 - x * m, h / 2 - z * m);
     ctx.scale(m, m);
     ctx.lineWidth = 1 / m;
     for (const p of paths) {
-      ctx.fillStyle = "#e8deca";
+      ctx.fillStyle = "#e1ecf0";
       ctx.fill(p);
-      ctx.strokeStyle = "#7c8c80";
+      ctx.strokeStyle = "#8ba9b5";
       ctx.stroke(p);
     }
     const ring = paths[zone.id - 1];
     ctx.save();
     ctx.clip(ring);
-    ctx.fillStyle = "#d3e0cb";
+    ctx.fillStyle = "#d4e8e8";
     ctx.fill(ring);
     if (bitmap) ctx.drawImage(bitmap, l, t, r - l, b - t);
     ctx.restore();
@@ -142,19 +142,19 @@ export function overview(s, v, rows, jump, cross, tell) {
       img.height = Math.ceil((b - t) * k);
       const g = img.getContext("2d");
       g.setTransform(k, 0, 0, k, -l * k, -t * k);
-      g.fillStyle = "#e2dfc9";
+      g.fillStyle = "#edf5f5";
       g.fillRect(l, t, r - l, b - t);
       for (const [water, p] of areas) {
-        g.fillStyle = water ? "#80b7bd" : "#a5c497";
+        g.fillStyle = water ? "#81bed9" : "#b3dcca";
         g.fill(new Path2D("M" + p.join(" ") + "Z"));
       }
-      g.fillStyle = "#a4987f";
+      g.fillStyle = "#94aab3";
       for (let j = 0; j < buildings.length; j += 2)
         g.fillRect(buildings[j], buildings[j + 1], 7, 7);
       g.lineWidth = Math.max(5, 1 / k);
-      g.strokeStyle = "#907e626c";
+      g.strokeStyle = "#6991a06c";
       for (const [, p] of features) g.stroke(new Path2D("M" + p.join(" ")));
-      g.fillStyle = "#216c58";
+      g.fillStyle = "#0f766d";
       const radius = Math.max(5, 1.8 / k);
       for (const a of rows)
         if (a[2] !== 2) g.fillRect(a[0], -a[1], radius, radius);

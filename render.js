@@ -38,7 +38,7 @@ export function view(s, ground, tap, moved) {
     previousFrame = 0,
     moveQuality = 1;
   const mobile = matchMedia("(pointer:coarse)").matches || innerWidth < 850;
-  const resting = Math.min(devicePixelRatio, mobile ? 1.7 : 1.55);
+  const resting = Math.min(devicePixelRatio, mobile ? 2 : 1.8);
   let gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
   s.gl = !!gl;
   let previousRevision = 0,
@@ -689,10 +689,9 @@ export function view(s, ground, tap, moved) {
       if (shift) cam.setViewOffset(w, h, 0, shift, w, h);
       else cam.clearViewOffset();
       scene.fog.density =
-        (0.33 + 0.1 * s.cloud + 0.24 * s.wet) / Math.max(260, len);
+        (0.16 + 0.06 * s.cloud + 0.18 * s.wet) / Math.max(260, len);
       const moving = dragging || Boolean(flight);
-      if (moving && previousFrame && time - previousFrame > 45)
-        moveQuality = 0.85;
+      if (moving && previousFrame && time - previousFrame > 45) moveQuality = 1;
       previousFrame = moving ? time : 0;
       const ratio = moving ? Math.min(moveQuality, devicePixelRatio) : resting;
       if (ratio !== lastRatio) renderer.setPixelRatio((lastRatio = ratio));

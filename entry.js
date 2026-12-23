@@ -8,7 +8,8 @@ function choose(d) {
   document
     .querySelectorAll("[data-i]")
     .forEach((e) => e.setAttribute("aria-pressed", e.dataset.i == d.id));
-  $("go").textContent = "進入" + d.name + "　→　" + d.park;
+  $("park").textContent = d.park;
+  $("go").textContent = "進入" + d.name;
   $("note").textContent =
     d.n.toLocaleString() +
     " 株樹木　·　" +

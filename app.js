@@ -627,11 +627,11 @@ function external(t) {
     t.x +
     '" data-z="' +
     t.z +
-    '">步行</button><button data-visit="street" data-x="' +
+    '"><svg class="visitIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="14" cy="4" r="2"/><path d="M5 13l2-4 5-2 3 5 4 1M12 8l-2 6 4 3 1 5M9 16l-4 5"/></svg>步行</button><button data-visit="street" data-x="' +
     t.x +
     '" data-z="' +
     t.z +
-    '">街景</button></div>'
+    '"><svg class="visitIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6Q12 10 21 6V19Q12 15 3 19ZM4 16l5-5 4 4 3-2 4 3"/><circle cx="16" cy="10" r=".7"/></svg>街景</button></div>'
   );
 }
 import { openAngle } from "./detail.js";
@@ -1738,7 +1738,7 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 3.2",
+    "森境臺北 3.2.1",
     '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇四項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。步行與街景可在原頁操作。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。街景精細範圍約 1.05 km 見方。點全區可看行政區總覽。區界由國土測繪中心提供，門牌來自臺北市民政局。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭採投影聯集，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );

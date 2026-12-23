@@ -6,42 +6,51 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <meta name="theme-color" content="#f7f2e4" />
-    <title>森境臺北 · 選擇行政區</title>
+    <meta name="theme-color" content="#ffffff" />
+    <title>森境臺北 · 城市森林地圖</title>
     <link rel="manifest" href="app.webmanifest" />
-    <link rel="apple-touch-icon" href="180.png" />
+    <link rel="apple-touch-icon" href="canopy180.png" />
+    <link rel="icon" href="canopy192.png" />
     <link rel="stylesheet" href="entry.css" />
-    <link rel="icon" href="192.png" />
-    <link rel="stylesheet" href="ink.css" />
   </head>
-  <body class="book">
+  <body>
     <header>
-      <img src="192.png" alt="" />森境臺北 <small>TAIPEI CANOPY</small
-      ><span>3.2</span>
+      <img src="canopy192.png" alt="" width="44" height="44" />
+      <div>森境臺北<small>TAIPEI CANOPY</small></div>
+      <button id="gps" type="button" aria-label="使用目前位置">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="7.5" />
+          <path d="M12 1v5m0 12v5M1 12h5m12 0h5" />
+          <circle cx="12" cy="12" r="2" /></svg
+        >我的位置
+      </button>
     </header>
     <main>
-      <section>
-        <small>TAIPEI　 /　 CITY ATLAS</small>
-        <h1>從哪裡開始探索？</h1>
-        <form id="find">
-          <input
-            id="addr"
-            type="search"
-            autocomplete="off"
-            placeholder="輸入門牌，例如 市府路 1 號"
-            aria-label="搜尋臺北市門牌"
-          /><button aria-label="搜尋" class="metal">→</button
-          ><button
-            class="metal"
-            type="button"
-            id="gps"
-            title="以目前位置進入"
-            aria-label="使用目前位置"
-          >
-            ◎
-          </button>
-          <div id="hits" hidden></div>
-        </form>
+      <section class="intro">
+        <img src="street.webp" alt="" fetchpriority="high" />
+        <div class="copy">
+          <small>臺北城市森林地圖</small>
+          <h1>走進臺北<span>城市森林</span></h1>
+          <form id="find">
+            <svg viewBox="0 0 24 24">
+              <circle cx="10" cy="10" r="7" />
+              <path d="m15.5 15.5 5.5 5.5" />
+            </svg>
+            <input
+              id="addr"
+              type="search"
+              autocomplete="off"
+              placeholder="輸入門牌，例如信義區市府路 1 號"
+              aria-label="搜尋臺北市門牌"
+            />
+            <button aria-label="搜尋">
+              <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
+            </button>
+            <div id="hits" hidden></div>
+          </form>
+        </div>
+      </section>
+      <section class="atlas">
         <div id="map">
           <svg
             viewBox="-8600 -20700 23500 29600"
@@ -49,45 +58,46 @@
             aria-label="臺北市 12 行政區"
           >
             <defs>
-              <filter id="wash" x="-10%" y="-10%" width="120%" height="120%">
-                <feTurbulence
-                  type="fractalNoise"
-                  baseFrequency=".00022"
-                  numOctaves="4"
-                  seed="13"
-                  result="cloud"
-                />
-                <feColorMatrix
-                  in="cloud"
-                  type="saturate"
-                  values="0"
-                  result="mono"
-                />
-                <feComposite
-                  in="mono"
-                  in2="SourceGraphic"
-                  operator="in"
-                  result="tint"
-                />
-                <feBlend mode="soft-light" in="SourceGraphic" in2="tint" />
-              </filter>
+              <linearGradient id="a" x2=".7" y2="1">
+                <stop stop-color="#cee9e6" />
+                <stop offset=".7" stop-color="#9fcfcc" />
+                <stop offset="1" stop-color="#c9e4da" />
+              </linearGradient>
+              <linearGradient id="b" x2="1" y2=".3">
+                <stop stop-color="#dceffa" />
+                <stop offset=".8" stop-color="#a7cedf" />
+              </linearGradient>
             </defs>
             <g id="base"></g>
             <g id="parts"></g>
             <g id="names"></g>
           </svg>
-          <div id="compass">N<br />⟡</div>
+          <div class="north">
+            N<svg viewBox="0 0 24 24">
+              <path d="M12 1 4 22 12 17 20 22Z M12 1V17" />
+            </svg>
+          </div>
           <div id="scale">5 km</div>
         </div>
+        <aside>
+          <div class="cap">
+            <h2>選擇行政區</h2>
+            <span>從代表公園出發</span>
+          </div>
+          <div id="list"></div>
+          <div class="next">
+            <div>
+              <b id="park"></b>
+              <div id="note" role="status"></div>
+            </div>
+            <button id="go">進入地圖</button>
+          </div>
+        </aside>
       </section>
-      <aside>
-        <div class="cap"><b>選擇行政區</b><small>12 DISTRICTS</small></div>
-        <div id="list"></div>
-        <div id="note" role="status">點選地圖或清單，從代表公園進入。</div>
-        <button id="go" class="metal">載入行政區…</button>
-      </aside>
     </main>
-    <footer>政府資料開放授權條款第 1 版</footer>
+    <footer>
+      政府資料開放授權條款第 1 版 <span>TAIPEI CANOPY　3.2.1</span>
+    </footer>
     <script type="module" src="entry.js"></script>
   </body>
 </html>

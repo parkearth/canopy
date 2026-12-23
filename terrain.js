@@ -18,11 +18,11 @@ function path(c, p, u = 0, v = 0) {
 }
 export function base(c, s) {
   coords(c, s);
-  c.fillStyle = "#899b75";
+  c.fillStyle = "#536e64";
   c.fillRect(s.cx - 526, s.cz - 526, 1052, 1052);
   for (let [, water, , p] of s.land) {
     path(c, p);
-    c.fillStyle = water ? "#58979d" : "#629056";
+    c.fillStyle = water ? "#33788c" : "#547c56";
     c.fill();
   }
   c.lineCap = "round";
@@ -144,7 +144,7 @@ export function paint(c, b, m, s) {
     for (let [id, h, k, p] of s.bld) {
       if (!k && !s.guess) continue;
       path(c, p);
-      c.fillStyle = k ? "#d2cabb" : "#978e78";
+      c.fillStyle = k ? "#a7ada4" : "#79888b";
       c.fill();
     }
   if (s.mode === 4) {

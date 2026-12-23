@@ -1,19 +1,18 @@
 const prefix = "canopy2-" + self.registration.scope + "-",
-  version = prefix + "321";
+  version = prefix + "323";
 const files = [
   "./",
   "index.html",
   "entry.js",
   "entry.css",
-  "180.png",
+  "canopy180.png",
   "ink.css",
-  "paper.svg",
-  "taipei.webp",
+  "street.webp",
   "geo.js",
   "util.js",
   "zones/index.json",
-  "192.png",
-  "512.png",
+  "canopy192.png",
+  "canopy512.png",
   "app.webmanifest",
 ];
 self.addEventListener("install", (e) =>
