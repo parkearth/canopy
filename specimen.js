@@ -11,11 +11,20 @@ const mat = new T.MeshStandardMaterial({
 });
 const fineMaterials = new Map();
 function detailed(p) {
-  const kind = p.mode === "slither" ? 2 : p.mode === "crawl" ? 1 : 0;
+  const kind =
+    p.mode === "mammal"
+      ? p.id === 74
+        ? 4
+        : 3
+      : p.mode === "slither"
+        ? 2
+        : p.mode === "crawl"
+          ? 1
+          : 0;
   if (fineMaterials.has(kind)) return fineMaterials.get(kind);
   const surface = mat.clone();
   surface.customProgramCacheKey = () => "canopyWild" + kind;
-  surface.roughness = kind === 0 ? 0.8 : 0.5;
+  surface.roughness = [0.72, 0.55, 0.43, 0.89, 0.57][kind];
   surface.onBeforeCompile = (shader) => {
     shader.vertexShader =
       "varying vec3 detailPoint;\n" +
@@ -40,7 +49,20 @@ function detailed(p) {
  float rachis=1.-smoothstep(.01,.06,abs(f.y));
  float rim=smoothstep(.29,.48,length(f*vec2(.76,1.)));
  float filament=sin((f.x-abs(f.y)*.82)*48.);
- layer=.99+.085*rachis-.13*rim+.036*filament;
+ float barbs=sin((f.x-.73*abs(f.y))*142.+sin(f.y*12.));
+ layer=1.018+.105*rachis-.16*rim+.063*filament+.062*barbs;
+ #elif SURFACE_TYPE == 3
+ vec2 coat=vec2(dP.x+.21*dP.y,dP.y-.26*dP.x+.29*dP.z);
+ float grain=sin(dot(coat,vec2(49.,520.))+sin(88.*coat.x+cos(coat.y*31.))*1.53);
+ float strand=sin(825.*coat.y+2.3*sin(coat.x*98.+grain*.27));
+ layer=.99+.122*grain+.082*strand+.051*sin(202.*coat.y+.9*grain);
+ #elif SURFACE_TYPE == 4
+ vec2 keratin=vec2(dP.x,dP.y+.36*dP.z);
+ layer=.985+.082*sin(380.*keratin.y+sin(48.*keratin.x))+.05*cos(150.*keratin.x);
+ #elif SURFACE_TYPE == 1
+ vec2 plates=vec2(dP.x,dP.z+.22*dP.y);
+ float ridges=length(fract(plates*vec2(4.1,3.9)+.5)-.5);
+ layer=1.04+.095*sin(ridges*80.)-.12*smoothstep(.36,.51,ridges);
  #else
  vec2 sc=vec2(dP.x,dP.z+.41*dP.y)*vec2(40.,55.);
  sc.x+=.5*mod(floor(sc.y),2.);
@@ -48,7 +70,7 @@ function detailed(p) {
  layer=1.06-.25*smoothstep(.31,.51,length(f))+.08*f.y;
  #endif
  diffuseColor.rgb*=mix(1.,layer,detailWeight);
- `.replace("SURFACE_TYPE", String(kind)),
+ `.replaceAll("SURFACE_TYPE", String(kind)),
       );
   };
   fineMaterials.set(kind, surface);
@@ -92,6 +114,25 @@ function batch(parent, fine) {
       }
     }
   }
+  // Tapered tufts share the parent mesh, with no individual draw calls.
+  form.tuft = (c, x, y, z, dx, dy, dz, w) => {
+    const base = xyz.length / 3,
+      tint = new T.Color(c);
+    xyz.push(
+      x,
+      y - w,
+      z - w * 0.4,
+      x,
+      y + w,
+      z + w * 0.4,
+      x + dx,
+      y + dy,
+      z + dz,
+    );
+    for (const tone of [0.73, 0.96, 1.24])
+      rgb.push(tint.r * tone, tint.g * tone, tint.b * tone);
+    ix.push(base, base + 1, base + 2);
+  };
   form.build = () => {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
@@ -297,6 +338,41 @@ function bird(p, root, fine) {
         0.007,
       );
   }
+  if (fine) {
+    for (const side of [-1, 1]) {
+      if (is(43, 55, 39, 50, 51)) {
+        const collar = i === 39 ? "#2a5855" : i === 51 ? "#d4b35e" : ink;
+        face(collar, -0.107, -0.118, side * 0.112, 0.082, 0.043, 0.041, -0.72);
+        if (is(43, 55))
+          for (let j = 0; j < 9; j++)
+            face(
+              ivory,
+              -0.145 + 0.026 * (j % 3),
+              -0.129 + 0.019 * Math.floor(j / 3),
+              side * 0.15,
+              0.008,
+              0.007,
+              0.006,
+            );
+      }
+      if (i === 53)
+        face("#101821", -0.077, -0.11, side * 0.073, 0.115, 0.11, 0.078, 0.37);
+      if (i === 2)
+        face(ivory, -0.24, 0.114, side * 0.048, 0.193, 0.007, 0.008, 0.09);
+      if (heron || duck)
+        face(
+          new T.Color(bill).multiplyScalar(0.55),
+          tip * 0.75,
+          -0.027,
+          side * (duck ? 0.086 : 0.027),
+          beak * 0.315,
+          0.004,
+          0.007,
+        );
+      if (is(29, 30))
+        face(ivory, 0.198, 0.116, side * 0.128, 0.085, 0.025, 0.052, 0.24);
+    }
+  }
   face.build();
   const fan = node(body, -0.366, 0.03, 0),
     quills = batch(fan, fine);
@@ -401,6 +477,57 @@ function bird(p, root, fine) {
           0.4,
         );
       }
+    if (fine) {
+      for (let j = 0; j < 10; j++) {
+        const x = -0.365 + 0.035 * j;
+        f(
+          new T.Color(wingInk).multiplyScalar(1.5),
+          x,
+          0.016 + 0.012 * j,
+          0.305 * side,
+          0.099,
+          0.006,
+          0.004,
+          0.25,
+        );
+      }
+      if (is(22, 23, 24, 25, 26, 28, 29, 30, 33, 34, 44, 47, 55))
+        for (let j = 0; j < 16; j++) {
+          f(
+            new T.Color(back).multiplyScalar(j % 2 ? 0.48 : 1.57),
+            -0.22 + (j % 4) * 0.067,
+            0.03 + 0.038 * Math.floor(j / 4),
+            0.312 * side,
+            0.036,
+            0.009,
+            0.005,
+            0.37,
+          );
+        }
+      if (is(35, 32, 38, 45, 13, 19, 21, 20, 15))
+        f(
+          duck ? "#22699a" : ivory,
+          -0.205,
+          0.036,
+          0.307 * side,
+          0.115,
+          0.031,
+          0.013,
+          0.4,
+        );
+      if (is(52, 53, 54, 36, 35))
+        for (let j = 0; j < 7; j++)
+          f(
+            i === 54 ? "#276a56" : "#4264ad",
+            -0.22 + j * 0.042,
+            0.138,
+            0.301 * side,
+            0.034,
+            0.012,
+            0.01,
+            0.4,
+          );
+    }
     f.build();
     wings.push([shoulder, folded, side]);
     const hip = node(body, -0.024, -0.185, side * 0.106),
@@ -428,7 +555,7 @@ function bird(p, root, fine) {
     foot.build();
     legs.push([hip, side]);
   }
-  return (t, flying = 0, pace = 0) => {
+  return (t, flying = 0, pace = 0, active = 1, swim = false) => {
     const wave = Math.sin(t * 4),
       phase = t * (6.4 / span + 1.8);
     body.rotation.z = flying * 0.08 + Math.sin(t * 2) * 0.02;
@@ -440,6 +567,18 @@ function bird(p, root, fine) {
       (ground || heron || mode === "forage" ? 0.45 : 0.16) *
         Math.pow(Math.max(0, Math.sin(t * 1.87)), 5) *
         (1 - flying);
+    const tuck = (1 - active) * (1 - flying),
+      dip = (1 - flying) * active * Math.max(0, Math.sin(t * 1.89)) ** 6;
+    skull.rotation.y *= 1 - tuck * 0.88;
+    skull.rotation.z -= 0.36 * tuck;
+    if (spoon || i === 15) skull.rotation.y += 0.65 * Math.sin(3 * t) * active;
+    if (ground || heron || mode === "forage" || swim)
+      body.rotation.z -= dip * (swim ? 0.52 : 0.26);
+    if (swim) body.position.y += 0.016 * Math.sin(t * 2.1);
+    body.scale.y = 1 + 0.016 * Math.sin(t * 3.2) - 0.065 * tuck;
+    fan.scale.z = 1 + 0.37 * flying + 0.048 * Math.sin(phase * 0.33);
+    if (heron && flying) skull.rotation.z -= 0.12 * flying;
+    if (swim && i === 12) body.rotation.z -= 0.37 * dip;
     fan.rotation.z = 0.086 * Math.sin(phase * 0.48) + flying * 0.12;
     for (const [joint, folded, side] of wings) {
       const open = T.MathUtils.smoothstep(flying, 0, 0.85);
@@ -450,10 +589,18 @@ function bird(p, root, fine) {
       joint.rotation.x =
         side *
         (Math.sin(phase) * (raptor && Math.sin(t) < 0.38 ? 0.12 : 0.84) - 0.12);
-      joint.rotation.y = -side * (0.18 + 1.24 * (1 - open));
+      joint.rotation.y =
+        -side * (0.18 + 1.24 * (1 - open) + 0.12 * Math.cos(phase));
+      joint.rotation.z = 0.12 * Math.cos(phase - 0.38) * open;
     }
-    for (const [hip, side] of legs)
-      hip.rotation.z = -flying * 1.38 + pace * 0.52 * wave * side;
+    for (const [hip, side] of legs) {
+      hip.rotation.z =
+        -flying * 1.38 +
+        pace * 0.52 * wave * side -
+        (swim ? 1.1 + 0.24 * Math.sin(t * 4) * side : 0);
+      hip.position.y =
+        -0.185 + pace * 0.05 * Math.max(0, Math.cos(t * 4) * side);
+    }
   };
 }
 function turtle(p, root, fine) {
@@ -563,14 +710,15 @@ function turtle(p, root, fine) {
       l.build();
       feet.push([limb, s * f]);
     }
-  return (t) => {
+  return (t, fly = 0, pace = 0.6, active = 1) => {
     const w = t * 3.4;
-    head.position.x = 0.6 + 0.067 * Math.sin(w * 0.41);
+    head.position.x = 0.43 + 0.17 * active + 0.067 * Math.sin(w * 0.41);
     head.rotation.y = 0.22 * Math.cos(t);
-    body.rotation.z = 0.022 * Math.sin(w);
+    body.rotation.z = 0.034 * pace * Math.sin(w);
+    head.rotation.z = 0.13 * active * Math.cos(t * 0.84);
     for (let [m, d] of feet) {
-      m.position.y = -0.03 + 0.068 * Math.max(0, d * Math.sin(w));
-      m.rotation.y = d * Math.cos(w) * 0.54 * Math.sign(m.position.z);
+      m.position.y = -0.03 + 0.098 * pace * Math.max(0, d * Math.sin(w));
+      m.rotation.y = pace * d * Math.cos(w) * 0.82 * Math.sign(m.position.z);
     }
   };
 }
@@ -646,19 +794,43 @@ function snake(p, root, fine) {
     head(ink, 0.086, 0.035, side * girth * 1.13, 0.014, 0.022, 0.016);
   }
   head.build();
-  return (t) => {
+  const flick = node(skull, snout * 0.43, 0, 0),
+    tongue = batch(flick, false);
+  for (const side of [-1, 1])
+    tongue(
+      "#93273c",
+      0.068,
+      0,
+      0.014 * side,
+      0.08,
+      0.004,
+      0.004,
+      0,
+      -0.21 * side,
+    );
+  tongue.build();
+  return (t, fly = 0, pace = 0.65, active = 1) => {
+    flick.scale.x =
+      0.001 + active * Math.pow(Math.max(0, Math.sin(t * 3.54)), 12);
+    flick.rotation.z = Math.sin(t * 24) * 0.12;
     const freq = bend * 13 + 1.1,
       phase = t * (id === 68 ? 1.35 : 2.45),
       len = 1.34 + length;
     for (let j = 0; j <= N; j++) {
       const u = j / N,
         x = (0.5 - u) * len,
-        z = 0.21 * Math.sin(phase - u * freq);
+        z = (0.115 + 0.095 * active) * Math.sin(phase - u * freq);
       const y =
         girth +
         0.012 +
-        (id === 72 ? 0.38 : 0.072) * Math.max(0, 1 - u * 5) ** 2;
-      const angle = Math.atan2(0.21 * freq * Math.cos(phase - u * freq), len);
+        (id === 72
+          ? 0.12 + 0.26 * Math.max(0, Math.sin(t * 0.9))
+          : 0.057 + 0.019 * Math.sin(t * 1.7)) *
+          Math.max(0, 1 - u * 5) ** 2;
+      const angle = Math.atan2(
+        (0.115 + 0.095 * active) * freq * Math.cos(phase - u * freq),
+        len,
+      );
       if (!j) {
         skull.position.set(x, y, z);
         skull.rotation.y = -angle;
@@ -696,6 +868,58 @@ function quadruped(p, root, fine) {
     body = batch(torso, fine),
     legs = [];
   body(fur, 0, 0, 0, 0.54, depth, width);
+  if (!pang) {
+    const base = new T.Color(fur),
+      under = base
+        .clone()
+        .lerp(new T.Color(cream), hog ? 0.04 : deer ? 0.34 : 0.16);
+    body(under, 0.07, -depth * 0.46, 0, 0.37, depth * 0.61, width * 0.88, 0.06);
+    body(
+      fur,
+      -0.301,
+      0.018,
+      0,
+      deer ? 0.219 : 0.202,
+      depth * 0.96,
+      width * 0.97,
+      -0.29,
+    );
+    body(fur, 0.3, 0.016, 0, 0.196, depth * 0.94, width * 0.96, 0.34);
+    body(
+      base.clone().multiplyScalar(0.69),
+      -0.076,
+      depth * 0.77,
+      0,
+      0.34,
+      depth * 0.26,
+      width * 0.42,
+      0.02,
+    );
+    if (deer) body(cream, -0.473, -0.029, 0, 0.074, 0.075, 0.125, -0.76);
+    if (id === 3) body(cream, 0.26, 0.125, 0, 0.186, 0.025, 0.036, -0.27);
+  }
+  if (fine && !pang) {
+    for (let j = 0; j < (hog ? 2400 : 1750); j++) {
+      const a = j * 2.39996,
+        x = 0.49 * Math.sin(j * 1.274),
+        r = Math.sqrt(1 - (x / 0.54) ** 2),
+        y = r * Math.sin(a) * depth,
+        z = r * Math.cos(a) * width;
+      const hue = new T.Color(sq && y < -0.07 ? dark : fur).multiplyScalar(
+        0.66 + 0.55 * (0.5 + 0.5 * Math.cos(j * 3.91)),
+      );
+      body.tuft(
+        hue,
+        x,
+        y,
+        z,
+        -0.024 - 0.014 * Math.cos(j),
+        y * 0.081 + (hog ? 0.021 : 0),
+        z * 0.081,
+        0.0037,
+      );
+    }
+  }
   if (sq) body(dark, 0.05, -0.076, 0, 0.41, 0.135, 0.148);
   if (pang) {
     const n = fine ? 15 : 8;
@@ -815,10 +1039,94 @@ function quadruped(p, root, fine) {
             0.013,
           );
         }
-    const ez = side * (pang ? 0.076 : 0.121);
-    face(ink, 0.091, 0.026, ez, 0.026, 0.028, 0.019);
+    if (fine && !pang) {
+      if (!hog && !deer)
+        for (let j = 0; j < 6; j++)
+          face.tuft(
+            cream,
+            nose * 0.63,
+            -0.059 + j * 0.006,
+            side * 0.062,
+            0.025 + j * 0.008,
+            (j - 3) * 0.027,
+            side * 0.105,
+            0.002,
+          );
+      face(
+        deer ? "#9c6546" : "#875449",
+        -0.024,
+        0.137,
+        side * 0.119,
+        0.029,
+        deer ? 0.092 : 0.038,
+        0.022,
+        0.46,
+        0,
+        0,
+        side * 0.29,
+      );
+      if (id === 4)
+        face(cream, -0.051, -0.005, side * 0.124, 0.129, 0.031, 0.021, 0.16);
+      if (id === 0 || civet)
+        face(cream, 0.098, 0.075, side * 0.094, 0.046, 0.014, 0.023, -0.38);
+    }
+    if (fine) {
+      face(
+        ink,
+        nose * 0.8,
+        -0.102,
+        side * 0.035,
+        nose * 0.217,
+        0.005,
+        0.009,
+        -0.105,
+      );
+      face(
+        ink,
+        nose - 0.01,
+        -0.086,
+        side * (hog ? 0.066 : 0.024),
+        0.015,
+        0.01,
+        0.009,
+      );
+      if (deer || id === 3 || id === 0)
+        face(cream, 0.058, 0.095, side * 0.084, 0.051, 0.011, 0.017, -0.44);
+      if (id === 3 || id === 0)
+        face(
+          ink,
+          0.038,
+          0.03,
+          side * 0.124,
+          0.094,
+          0.034,
+          0.024,
+          -0.23,
+          side * 0.35,
+        );
+      if (id === 4 || civet)
+        face(cream, 0.015, -0.065, side * 0.114, 0.088, 0.017, 0.024, -0.25);
+      if (!pang)
+        for (let k = 0; k < 40; k++) {
+          const a = k * 0.145,
+            r = 0.09 + 0.028 * Math.sin(a * 4.3);
+          face.tuft(
+            fur,
+            r * Math.cos(a) - 0.021,
+            r * Math.sin(a),
+            side * 0.11,
+            -0.028,
+            0.014 * Math.sin(a),
+            side * 0.026,
+            0.003,
+          );
+        }
+    }
+    const ez = side * (pang ? 0.076 : 0.131);
+    if (fine) face("#926234", 0.094, 0.026, ez, 0.028, 0.028, 0.019);
+    face(ink, 0.095, 0.026, ez + 0.007 * side, 0.022, 0.023, 0.015);
     if (fine)
-      face("#fff", 0.105, 0.037, ez + side * 0.014, 0.006, 0.006, 0.005);
+      face("#fff", 0.105, 0.037, ez + side * 0.022, 0.006, 0.006, 0.005);
     for (const end of [-1, 1]) {
       const limb = node(root, end * 0.307, height, side * width * 0.64),
         leg = batch(limb, fine),
@@ -844,6 +1152,31 @@ function quadruped(p, root, fine) {
         -0.12 * end,
       );
       leg(ink, 0.035, -height + 0.038, 0, r * 1.31, 0.039, r);
+      if (!pang)
+        leg(
+          fur,
+          end * 0.019,
+          -height * 0.14,
+          0,
+          r * (deer ? 1.98 : 1.61),
+          height * 0.37,
+          r * 1.32,
+          -0.17 * end,
+        );
+      if (fine)
+        for (let i = -1; i <= 1; i++)
+          leg(
+            deer || hog ? ink : "#ccb183",
+            r * 1.5,
+            0.022 - height,
+            i * r * 0.38,
+            pang ? 0.059 : 0.025,
+            0.009,
+            0.008,
+            -0.21,
+            0,
+            -0.48,
+          );
       leg.build();
       legs.push([limb, side * end]);
     }
@@ -893,21 +1226,46 @@ function quadruped(p, root, fine) {
       r,
     );
   }
+  if (fine && sq)
+    for (let j = 1; j < 810; j++) {
+      const u = j / 810,
+        a = j * 2.4,
+        w = 0.055 + 0.079 * Math.sin(u * 3.14);
+      brush.tuft(
+        j % 4 ? fur : "#ae8972",
+        -0.346 * Math.sin(3.74 * u) + w * Math.cos(a),
+        0.73 * u,
+        w * Math.sin(a),
+        0.075 * Math.cos(a),
+        0.05,
+        0.075 * Math.sin(a),
+        0.006,
+      );
+    }
   body.build();
   face.build();
   brush.build();
-  return (t, fly, pace = 0.65) => {
+  return (t, fly, pace = 0.65, active = 1) => {
     const step = t * (sq ? 9 : pang ? 3.8 : 5.6),
       amp = Math.min(1, pace * 1.5);
-    for (const [limb, k] of legs)
-      limb.rotation.z = k * amp * 0.4 * Math.sin(step);
+    for (const [limb, k] of legs) {
+      const stride = Math.sin(step) * k;
+      limb.rotation.z = amp * (deer ? 0.49 : 0.36) * stride;
+      limb.position.y =
+        height + amp * (sq ? 0.086 : 0.046) * Math.max(0, k * Math.cos(step));
+    }
     torso.position.y =
       height + 0.012 * Math.sin(2 * t) + 0.016 * amp * Math.abs(Math.sin(step));
     head.rotation.z =
       -0.134 +
       0.12 * Math.cos(t * 2.1) -
       0.21 * Math.max(0, Math.sin(t * 0.78));
-    head.rotation.y = 0.19 * Math.sin(1.48 * t);
+    const probe = Math.max(0, Math.sin(t * 1.32)) ** 4;
+    head.rotation.z -=
+      (1 - active) * 0.23 + (hog || pang || id === 3 ? 0.29 : 0.1) * probe;
+    head.rotation.y = (deer ? 0.46 : 0.21) * Math.sin(1.48 * t) * active;
+    torso.rotation.z = deer ? 0.042 * Math.sin(t) : -0.048 * probe;
+    if (sq) torso.position.y += amp * 0.078 * Math.max(0, Math.sin(step));
     tail.rotation.y = (pang ? 0.094 : 0.31) * Math.sin(t * 1.9);
     tail.rotation.z = sq ? 0.18 * Math.sin(t * 3) : 0;
   };
@@ -925,7 +1283,7 @@ export function specimen(name, fine = false) {
         : p.mode === "slither"
           ? snake(p, root, fine)
           : bird(p, root, fine);
-  if (fine && p.mode !== "mammal")
+  if (fine)
     root.traverse((m) => {
       if (m.isMesh) m.material = detailed(p);
     });

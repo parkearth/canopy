@@ -74,7 +74,7 @@ export async function portrait(n, modal, animal = false) {
   if (!entry) return fallback();
   const [src, author, license, page, url] = entry;
   const pic = new Image();
-  pic.alt = n + "示例";
+  pic.alt = n + (animal ? "物種辨識實拍" : "示例");
   pic.decoding = "async";
   pic.referrerPolicy = "no-referrer";
   pic.onerror = fallback;
@@ -111,10 +111,11 @@ export async function portrait(n, modal, animal = false) {
     full.className = "specimen";
     box.append(
       full,
+      ...(animal && entry[6] ? [elm("p", entry[6] + " · " + entry[5])] : []),
       elm(
         "p",
         animal
-          ? "圖片僅供辨識，並非調查當日拍攝。"
+          ? "物種辨識參考，與地圖上的調查或相機監測紀錄分開。"
           : (entry[5] === "特徵局部"
               ? "照片僅顯示局部特徵"
               : tips[n] || "可對照枝葉與樹冠輪廓") +

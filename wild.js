@@ -1,7 +1,7 @@
 import * as T from "./vendor/three.module.min.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import { specimen } from "./specimen.js";
-import { contains } from "./util.js";
+
 const reduce = matchMedia("(prefers-reduced-motion: reduce)"),
   tau = 2 * Math.PI;
 export const actions = {
@@ -17,154 +17,169 @@ export const actions = {
   crawl: "緩步探頭",
   slither: "側向蜿蜒",
 };
-const airborne = (p) => ["perch", "night", "soar", "forage"].includes(p.mode);
-function habitat(a, s, p) {
-  const perches = [],
-    water = s.land.filter((o) => o[1]).map((o) => o[3]),
-    buildings = s.bld.filter(
-      (b) => Math.hypot(b[3][0] - a.x, b[3][1] - a.z) < 160,
-    );
-  function free(x, z) {
-    return (
-      !buildings.some((b) => contains(b[3], x, z)) &&
-      !s.trees.some((t) => Math.abs(t.x - x) < 0.55 && Math.abs(t.z - z) < 0.55)
-    );
-  }
-  const wet = (x, z) => water.some((poly) => contains(poly, x, z));
-  const aqua = ["paddle", "dive"].includes(p.mode);
-  let floor = null;
-  for (let j = 0; j < 90; j++) {
-    const d = j * 0.31,
-      x = a.x + d * Math.sin(j * 2.4),
-      z = a.z + d * Math.cos(j * 2.4);
-    if (!free(x, z)) continue;
-    const site = { x, z, y: 0.035 };
-    if (!floor) floor = site;
-    if (wet(x, z) === aqua) {
-      floor = site;
-      break;
-    }
-  }
-  floor ??= { x: a.x, y: 0.035, z: a.z };
-  if (airborne(p)) {
-    const near = s.trees.filter(
-      (t) => t.h > 2.5 && Math.hypot(t.x - a.x, t.z - a.z) < 38,
-    );
-    near.sort(
-      (x, y) =>
-        Math.hypot(x.x - a.x, x.z - a.z) - Math.hypot(y.x - a.x, y.z - a.z),
-    );
-    for (const t of near) {
-      if (
-        perches.length &&
-        Math.hypot(t.x - perches[0].x, t.z - perches[0].z) < 7
-      )
-        continue;
-      perches.push({ x: t.x, z: t.z, y: t.h + 0.07 });
-      if (perches.length === 2) break;
-    }
-  }
-  let from = perches[0] || floor,
-    to = perches[1] || floor;
-  if (p.mode === "forage") to = floor;
-  if (p.mode === "soar" && !perches.length) {
-    from = { ...floor, y: 14 };
-    to = { ...floor, x: floor.x + 16, y: 17 };
-  }
-  const path = new T.CatmullRomCurve3(
-    [0, 1, 2, 3, 4, 5, 6, 7].map((j) => {
-      const b = (j * tau) / 8,
-        r = p.mode === "slither" ? 1.4 : p.mode === "crawl" ? 0.9 : 2.6;
-      let x = floor.x + Math.cos(b) * r,
-        z = floor.z + Math.sin(b) * r * 0.67;
-      if (!free(x, z) || wet(x, z) !== wet(floor.x, floor.z)) {
-        x = floor.x;
-        z = floor.z;
-      }
-      return new T.Vector3(x, 0.035, z);
-    }),
-    true,
-  );
-  const ceiling = buildings.reduce(
-    (max, b) =>
-      Math.max(
-        max,
-        contains(b[3], (from.x + to.x) * 0.5, (from.z + to.z) * 0.5) ? b[1] : 0,
-      ),
-    0,
-  );
-  return { from, to, path, ceiling };
-}
-function update(m, t) {
+import { habitat, aerial } from "./habitat.js";
+import { profiles, activity } from "./rhythm.js";
+export function update(m, dt) {
   const { root, p, motion } = m.model,
-    { from, to, path, ceiling } = m.home;
-  let fly = 0,
+    home = m.home,
+    { from, to, path, floor, trunk, swim } = home,
+    profile = profiles[root.name],
+    level = activity(profile, m.s.sun?.y ?? 1);
+  m.phase ??= level < 0.2 ? 0 : p.id * 0.93;
+  m.localTime ??= p.id * 0.33;
+  // Finish a flight even at dusk, then settle at the destination.
+  const airborne = aerial(p),
+    soar = p.mode === "soar";
+  const period = soar ? 8 : 7 + (p.id % 4);
+  const rest = soar ? 0.09 : p.mode === "night" ? 0.56 : 0.43;
+  const flying = airborne && (m.phase / period) % 1 >= rest;
+  if (level > 0.2 || flying)
+    m.phase += dt * profile.tempo * (flying ? 1 : 0.28 + 0.72 * level);
+  m.localTime += dt * profile.tempo * (0.15 + 0.85 * level);
+  let t = m.phase,
+    fly = 0,
     pace = 0;
-  if (airborne(p)) {
-    const night = p.mode === "night",
-      soar = p.mode === "soar",
-      daytime = m.s.sun?.y > 0;
-    const cycle = (t / (soar ? 8 : night && daytime ? 18 : 7 + (p.id % 4))) % 2;
-    const start = cycle < 1 ? from : to,
+  root.rotation.z = 0;
+  if (airborne) {
+    const cycle = (t / period) % 2,
+      start = cycle < 1 ? from : to,
       end = cycle < 1 ? to : from;
-    const rest = soar ? 0.06 : night && daytime ? 0.89 : 0.44,
-      phase = Math.max(0, ((cycle % 1) - rest) / (1 - rest));
-    const u = phase * phase * (3 - 2 * phase),
+    const phase = Math.max(0, ((cycle % 1) - rest) / (1 - rest)),
+      u = phase * phase * (3 - 2 * phase),
       arc = Math.sin(Math.PI * phase);
     fly = Math.min(1, arc * 4);
-    const radius = soar ? 9 : 3;
-    const x = start.x + (end.x - start.x) * u + Math.sin(tau * phase) * radius;
-    const z =
-      start.z + (end.z - start.z) * u + arc * radius * (cycle < 1 ? 1 : -1);
-    const y =
-      start.y +
-      (end.y - start.y) * u +
-      arc * Math.max(ceiling - Math.min(start.y, end.y) + 3, soar ? 13 : 5);
-    root.position.set(x, y, z);
+    const radius = home.radiusAir;
+    const x = start.x + (end.x - start.x) * u + Math.sin(tau * phase) * radius,
+      z = start.z + (end.z - start.z) * u + arc * radius * (cycle < 1 ? 1 : -1);
+    root.position.set(x, start.y + (end.y - start.y) * u + arc * home.lift, z);
     const dx =
-      (end.x - start.x) * 6 * phase * (1 - phase) +
-      Math.cos(tau * phase) * radius * tau;
-    const dz =
-      (end.z - start.z) * 6 * phase * (1 - phase) +
-      Math.cos(Math.PI * phase) * Math.PI * radius * (cycle < 1 ? 1 : -1);
-    root.rotation.y = -Math.atan2(dz, dx) + (1 - fly) * 0.25 * Math.sin(t);
-    root.rotation.x = fly * 0.18 * Math.cos(phase * tau);
-    pace = !fly && start.y < 1 ? 0.32 : 0;
+        (end.x - start.x) * 6 * phase * (1 - phase) +
+        Math.cos(tau * phase) * radius * tau,
+      dz =
+        (end.z - start.z) * 6 * phase * (1 - phase) +
+        Math.cos(Math.PI * phase) * Math.PI * radius * (cycle < 1 ? 1 : -1);
+    root.rotation.y =
+      -Math.atan2(dz, dx) + (1 - fly) * 0.19 * Math.sin(m.localTime);
+    root.rotation.x = fly * 0.26 * Math.cos(phase * tau);
+    root.rotation.z = fly * 0.17 * Math.cos(Math.PI * phase);
+    pace = !fly && start.y < 1 ? 0.26 * level : 0;
   } else {
     const v =
         t /
-        (p.mode === "mammal"
-          ? p.id === 74
-            ? 34
-            : p.id === 75
-              ? 14
-              : 24
-          : p.mode === "crawl"
-            ? 28
-            : p.mode === "slither"
-              ? 18
+        (p.mode === "crawl"
+          ? 27
+          : p.mode === "slither"
+            ? 19
+            : p.id === 74
+              ? 33
               : 22),
-      u = (v - 0.063 * Math.sin(v * 4 * Math.PI)) % 1;
-    const loc = path.getPoint(u),
-      dir = path.getTangent(u);
-    root.position.copy(loc);
-    root.rotation.y = -Math.atan2(dir.z, dir.x);
-    pace = 0.56 - 0.42 * Math.cos(v * 4 * Math.PI);
-    if (["dive", "paddle"].includes(p.mode)) {
-      root.position.y = -0.055 + 0.017 * Math.sin(t * 3);
+      u = (v - 0.076 * Math.sin(v * 4 * Math.PI)) % 1;
+    const dir = (m.direction ??= new T.Vector3());
+    if (path) {
+      path.getPoint(u, root.position);
+      path.getTangent(u, dir);
+      root.rotation.y = -Math.atan2(dir.z, dir.x);
+      pace = (0.46 - 0.44 * Math.cos(v * 4 * Math.PI)) * level;
+    } else root.position.set(floor.x, floor.y, floor.z);
+    if (swim) {
+      root.position.y = -0.22 + 0.026 * Math.sin(m.localTime * 2.5);
+      root.rotation.x = 0.055 * Math.cos(m.localTime * 1.7);
       pace = 0;
     }
+    if (p.id === 75 && trunk) {
+      const f = (t % 15) / 15,
+        k = 0.5 - 0.5 * Math.cos(tau * f);
+      const reach = Math.min(trunk.h * 0.53, 4.8),
+        base = Math.atan2(trunk.z - floor.z, trunk.x - floor.x);
+      root.position.set(
+        trunk.x - Math.cos(base) * (0.31 + 0.98 * (1 - k) ** 3),
+        0.25 + k * reach,
+        trunk.z - Math.sin(base) * (0.31 + 0.98 * (1 - k) ** 3),
+      );
+      root.rotation.y = -base;
+      root.rotation.z = 1.33 * Math.sin(tau * f);
+      pace = level * Math.abs(Math.sin(tau * f));
+    }
   }
-  motion(t, fly, pace);
+
+  motion(fly ? t : m.localTime, fly, pace, level, swim);
+
+  if (m.contact) {
+    const pos = root.position;
+    m.contact.position.set(pos.x, 0.045, pos.z);
+    m.contact.visible = home.valid && pos.y < 0.42;
+    const size =
+      Math.min(1.6, root.scale.x) *
+      (swim ? 1 + 0.1 * Math.sin(m.localTime * 2.3) : 1);
+    m.contact.scale.set(
+      size * (swim ? 1.35 : 1),
+      size * (swim ? 0.72 : 0.52),
+      1,
+    );
+    m.contact.rotation.order = "YXZ";
+    m.contact.rotation.y = root.rotation.y;
+  }
+}
+function contactMaterial(ripple) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 96;
+  const ctx = canvas.getContext("2d"),
+    grad = ctx.createRadialGradient(48, 48, 0, 48, 48, 48);
+  if (ripple) {
+    for (const [v, c] of [
+      [0, "#10282d44"],
+      [0.48, "#1742541f"],
+      [0.52, "#d2ffff99"],
+      [0.55, "#ffffff00"],
+      [0.78, "#ffffff00"],
+      [0.81, "#bbebf387"],
+      [0.85, "#ffffff00"],
+      [1, "#ffffff00"],
+    ])
+      grad.addColorStop(v, c);
+  } else {
+    grad.addColorStop(0, "#0c1929a3");
+    grad.addColorStop(1, "#0c192900");
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 96, 96);
+  return new T.MeshBasicMaterial({
+    map: new T.CanvasTexture(canvas),
+    transparent: true,
+    depthWrite: false,
+  });
 }
 export function wildlife(s, select, scene) {
   const layer = document.createElement("div");
   layer.id = "wild";
   document.body.append(layer);
-  const current = new Map();
+  const current = new Map(),
+    plane = new T.PlaneGeometry(2, 2),
+    contact = contactMaterial(false),
+    ripple = contactMaterial(true);
+  const mobileGPU = matchMedia("(pointer:coarse)").matches;
+  let smoothing = 16;
   let last = 0;
+  // Keep a chosen record stable. Other multi-species sites favor the active period.
+  function preferActive(a) {
+    if (s.observation === a || a.picked || a.rows.length === 1) return;
+    const y = s.sun?.y ?? 1,
+      period = y > 0.17 ? 1 : y < -0.12 ? -1 : 0;
+    if (period === a.lightBand) return;
+    a.lightBand = period;
+    const rank = (r) => activity(profiles[r[0]], y);
+    let best = rank(a.rows[a.index]);
+    a.rows.forEach((r, i) => {
+      const score = rank(r);
+      if (score > best + 0.12) {
+        best = score;
+        a.index = i;
+      }
+    });
+  }
+
   function frame(screen, w, h, len, now, changed) {
-    const mobile = w < 850,
+    const mobile = w < 850 || mobileGPU,
       limit = mobile ? 4 : 8;
     if (changed) {
       const next = [];
@@ -180,6 +195,7 @@ export function wildlife(s, select, scene) {
           next.some((b) => Math.hypot(b.x - x, b.y - y) < 68)
         )
           continue;
+        preferActive(a);
         next.push({ a, x, y });
         if (next.length === limit) break;
       }
@@ -187,9 +203,10 @@ export function wildlife(s, select, scene) {
         if (
           !next.some((n) => n.a === a) ||
           m.row !== a.rows[a.index] ||
-          m.near !== len < 34
+          m.near !== len < (m.near ? 39 : 32)
         ) {
           m.b.remove();
+          m.contact.removeFromParent();
           m.model.dispose();
           current.delete(a);
         }
@@ -197,7 +214,7 @@ export function wildlife(s, select, scene) {
         let m = current.get(a);
         if (!m) {
           const row = a.rows[a.index],
-            model = specimen(row[0], len < 34),
+            model = specimen(row[0], len < 32),
             b = document.createElement("button");
           b.textContent =
             (a.area ? "區域示意 · " : "") +
@@ -206,7 +223,10 @@ export function wildlife(s, select, scene) {
           b.onclick = () => select(a);
           layer.append(b);
           scene?.add(model.root);
-          m = { row, model, b, s, near: len < 34 };
+          const stamp = new T.Mesh(plane, contact);
+          stamp.rotation.x = -Math.PI / 2;
+          scene?.add(stamp);
+          m = { row, model, b, s, near: len < 32, contact: stamp };
           current.set(a, m);
         }
         if (m.trees !== s.trees || m.bld !== s.bld || m.land !== s.land) {
@@ -214,6 +234,10 @@ export function wildlife(s, select, scene) {
           m.bld = s.bld;
           m.land = s.land;
           m.home = habitat(a, s, m.model.p);
+          m.contact.material = m.home.swim ? ripple : contact;
+          m.model.root.visible = m.home.valid;
+          a.setting = m.home.setting;
+          m.b.title = m.home.setting + " · " + profiles[m.row[0]].cue;
         }
         m.model.root.scale.setScalar(
           Math.min(2.8, Math.max(0.52, len * 0.016)),
@@ -226,13 +250,19 @@ export function wildlife(s, select, scene) {
         (reduce.matches ||
           !scene ||
           len > 460 ||
-          now - last < (mobile ? 70 : 48)))
+          now - last <
+            (mobile ? (smoothing > 100 ? 80 : len < 120 ? 42 : 62) : 40)))
     )
       return false;
+    if (last && now - last < 250)
+      smoothing = 0.85 * smoothing + 0.15 * (now - last);
     last = now;
     let used = [];
     for (const [a, m] of current) {
-      update(m, reduce.matches ? 0 : now / 1000 + m.model.p.id * 0.93);
+      const elapsed =
+        m.last == null ? 0 : Math.min(0.12, (now - m.last) / 1000);
+      m.last = now;
+      update(m, reduce.matches ? 0 : elapsed);
       const pos = m.model.root.position;
       const [x, y, ok] = screen(
         scene
@@ -256,15 +286,18 @@ export function wildlife(s, select, scene) {
   }
   return frame;
 }
-export function showcase(name, modal) {
+export function showcase(name, modal, sunY = 1) {
   const obj = specimen(name, true),
-    p = obj.p;
+    p = obj.p,
+    profile = profiles[name];
   modal(
     name + " · 3D 觀察",
-    '<div id="studio"></div><p>' +
+    '<div id="studio"></div><div class="scene34"><span>' +
+      profile.period +
+      '</span><button id="period34"></button></div><p>' +
       p.field +
       " · " +
-      actions[p.mode] +
+      profile.cue +
       '</p><div class="row"><button id="motion">切換動作</button><button id="pause">暫停</button><button id="resetCam">回正</button></div><small>拖曳旋轉，雙指縮放。示意模型，體型未按比例。</small>',
   );
   const box = document.getElementById("studio"),
@@ -289,7 +322,33 @@ export function showcase(name, modal) {
     light,
     rim,
   );
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
+  const mobile = matchMedia("(pointer:coarse)").matches || innerWidth < 850;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.65 : 2));
+  let previewNight = sunY < 0;
+  const preview = document.getElementById("period34");
+  function refresh() {
+    const lev = activity(profile, previewNight ? -0.5 : 0.7);
+    preview.textContent =
+      (previewNight ? "夜間" : "白天") +
+      " · " +
+      (lev < 0.22 ? "休息" : "活動") +
+      " ⇄";
+    preview.title = "切換觀察室日夜，不變更地圖時間";
+    box.classList.toggle("moon34", previewNight);
+    light.color.set(previewNight ? 0xb9d8ff : 0xffefd9);
+    light.intensity = previewNight ? 1.12 : 2.12;
+    rim.intensity = previewNight ? 2.7 : 1.55;
+    stage.children.find((o) => o.isHemisphereLight).intensity = previewNight
+      ? 0.78
+      : 1.43;
+  }
+  refresh();
+  preview.onclick = () => {
+    previewNight = !previewNight;
+    refresh();
+    redraw = true;
+  };
+
   box.append(renderer.domElement);
   const controls = new OrbitControls(cam, renderer.domElement);
   controls.enablePan = false;
@@ -325,18 +384,42 @@ export function showcase(name, modal) {
   stage.add(shadow);
   const reset = () => {
     const y =
-      p.mode === "slither" ? 0.1 : p.mode === "crawl" ? 0.32 : p.form[2] + 0.43;
-    controls.target.set(p.id === 53 ? -0.4 : 0, y, 0);
+      p.mode === "mammal"
+        ? p.id === 78
+          ? 0.58
+          : p.id === 74
+            ? 0.31
+            : p.id === 75
+              ? 0.45
+              : 0.38
+        : p.mode === "slither"
+          ? 0.1
+          : p.mode === "crawl"
+            ? 0.32
+            : p.form[2] + 0.43;
+    controls.target.set(
+      p.id === 53
+        ? -0.4
+        : p.mode === "mammal" && ![75, 78, 79].includes(p.id)
+          ? -0.21
+          : 0,
+      y,
+      0,
+    );
     cam.position.set(
-      p.mode === "slither" ? 0.5 : 1.17,
+      p.mode === "mammal" ? 1.64 : p.mode === "slither" ? 0.5 : 1.17,
       y + (p.mode === "slither" ? 4.1 : p.mode === "crawl" ? 1.72 : 0.83),
-      p.mode === "slither"
-        ? 2.94
-        : p.id === 53
-          ? 5.05
-          : p.form[4] > 1.15
-            ? 4.58
-            : 3.91,
+      p.mode === "mammal"
+        ? p.id === 78
+          ? 3.03
+          : 3.35
+        : p.mode === "slither"
+          ? 2.94
+          : p.id === 53
+            ? 5.05
+            : p.form[4] > 1.15
+              ? 4.58
+              : 3.91,
     );
     controls.update();
   };
@@ -351,6 +434,10 @@ export function showcase(name, modal) {
   btn("resetCam").onclick = reset;
   btn("motion").onclick = () => {
     alt = !alt;
+    btn("motion").setAttribute("aria-pressed", String(alt));
+    preview.disabled = alt;
+    if (alt) preview.textContent = "動作展示";
+    else refresh();
     redraw = true;
   };
   btn("motion").textContent = !["crawl", "slither", "mammal"].includes(p.mode)
@@ -368,6 +455,7 @@ export function showcase(name, modal) {
       shadow.geometry.dispose();
       shadow.material.dispose();
       tex.dispose();
+
       controls.dispose();
       obj.dispose();
       renderer.dispose();
@@ -375,13 +463,23 @@ export function showcase(name, modal) {
       return;
     }
     handle = requestAnimationFrame(tick);
-    if (document.hidden || now - prev < 32 || (paused && !redraw)) return;
+    if (
+      document.hidden ||
+      now - prev < (mobile ? 33 : 24) ||
+      (paused && !redraw)
+    )
+      return;
     if (!paused)
-      t += Math.min(0.06, (now - prev) * 0.001) * (alt ? 1.35 : 0.86);
+      t +=
+        Math.min(0.08, (now - prev) * 0.001) *
+        (alt ? 1.35 : 0.92) *
+        profile.tempo *
+        (alt ? 1 : 0.14 + 0.86 * activity(profile, previewNight ? -0.5 : 0.7));
     prev = now;
     redraw = false;
     const flight = alt && !["crawl", "slither", "mammal"].includes(p.mode);
-    obj.motion(t, +flight, flight ? 0 : 0.62);
+    const strength = alt ? 1 : activity(profile, previewNight ? -0.5 : 0.7);
+    obj.motion(t, +flight, flight ? 0 : 0.7 * strength, strength);
     obj.root.position.y = flight ? 0.16 : 0;
     shadow.material.opacity = flight ? 0.26 : 1;
     renderer.render(stage, cam);

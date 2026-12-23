@@ -187,3 +187,81 @@ body.walk #results button small {
     height: 53px;
   }
 }
+body.walk #panel #portrait .portraitBtn {
+  background: linear-gradient(120deg, #f6fbfb, #e2eef0) !important;
+  border: 1px solid #c2d6db !important;
+  box-shadow: 0 2px 6px #29435b0a !important;
+  padding: 0 !important;
+}
+body.walk #portrait .portraitBtn img {
+  width: 39%;
+  height: 112px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+body.walk #portrait .portraitBtn strong {
+  color: #124758;
+}
+body.walk #portrait .portraitBtn small {
+  color: #436878;
+}
+body.walk #portrait .portraitBtn span {
+  color: #274652;
+  line-height: 1.5;
+}
+.activity34 {
+  font-size: 12px;
+  font-weight: 600;
+  color: #17645e;
+  border-left: 3px solid #40a896;
+  padding: 4px 8px;
+  margin: 9px 0;
+  background: #e5f4ef;
+  border-radius: 0 8px 8px 0;
+}
+.scene34 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #304d61;
+  font-size: 14px;
+  padding-top: 8px;
+}
+.scene34 button {
+  font-size: 14px;
+  padding-inline: 16px;
+}
+body.walk #studio {
+  background: radial-gradient(
+    ellipse at 58% 39%,
+    #f7f4e5,
+    #c1d9d1 57%,
+    #819ea3
+  );
+  isolation: isolate;
+}
+body.walk #studio.moon34 {
+  background: radial-gradient(
+    ellipse at 67% 24%,
+    #829fae,
+    #294960 54%,
+    #0a2035
+  );
+}
+body.walk #panel #watchAnimal {
+  width: 100%;
+}
+@media (max-height: 660px) {
+  body.walk #studio {
+    height: 34dvh;
+  }
+}
+body.walk #content .scene34 button {
+  width: auto;
+  min-width: 54%;
+  flex: 0 1 auto;
+}
+body.walk #portrait .portraitBtn img {
+  object-fit: contain;
+  background: #142e36;
+}

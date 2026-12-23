@@ -1,5 +1,5 @@
 const prefix = "canopy2-" + self.registration.scope + "-",
-  version = prefix + "330";
+  version = prefix + "340";
 const files = [
   "./",
   "index.html",
@@ -9,6 +9,10 @@ const files = [
   "ink.css",
   "metal33.css",
   "ecology.js",
+  "habitat.js",
+  "rhythm.js",
+  "photos.json",
+  ...Array.from({ length: 8 }, (_, i) => "photos/mammal" + i + ".webp"),
   "street.webp",
   "geo.js",
   "util.js",

@@ -1,3 +1,4 @@
+import { indicator } from "./rhythm.js";
 import { references } from "./ecology.js";
 const mammals = references(region);
 import { species } from "./botany.js";
@@ -237,6 +238,7 @@ function sun() {
     s.sample = s.sun.y <= 0 ? () => 0 : sampler(shadow, s);
     s.shadowRevision = (s.shadowRevision || 0) + 1;
   }
+  updateActivity();
   let night = s.sun.y <= 0;
   document.body.classList.toggle("night", night);
   $("dial").style.setProperty("--rotation", s.time / 4 + "deg");
@@ -1293,16 +1295,28 @@ async function hunter() {
     $("query").oninput();
   };
 }
+function updateActivity() {
+  const el = $("activity34");
+  if (el)
+    el.textContent =
+      "模擬 " +
+      String(Math.floor(s.time / 60)).padStart(2, "0") +
+      ":" +
+      String(s.time % 60).padStart(2, "0") +
+      "　" +
+      indicator(el.dataset.name, s.sun?.y ?? 1);
+}
 function animalCard(a) {
   mode(-1);
   s.observation = a;
+  a.picked = true;
   const [n, k, date, count, method, uncert, time] = a.rows[a.index],
     family = ["snake", "turtle"].includes(k) ? "爬蟲綱" : "鳥綱";
   if (a.area)
     panel(
       n,
       `<div class="obs">哺乳類　·　${a.district}　·　${a.area}</div>
- <p>${catalog[n].field}</p><button class="primary" id="watchAnimal">3D 觀察　·　四足行走與嗅探</button>
+ <div id="portrait"></div><button class="primary" id="watchAnimal">3D 觀察　·　四足行走與嗅探</button>
  <div class="row"><button id="prevAnimal">‹ 上一種</button><button id="allAnimal">全市圖鑑</button><button id="nextAnimal">下一種 ›</button></div>
  <p>自動相機監測報導 · ${a.publication} 發布。僅示意區域，模型位置與動作為模擬，本圖不標示相機位置、觀測日期或數量。</p>
  <div class="row"><a target="_blank" rel="noopener" href="${a.url}">查閱市府原文 ↗</a></div>`,
@@ -1348,9 +1362,15 @@ function animalCard(a) {
       animalCard(a);
     });
   }
-  on("watchAnimal", () => showcase(n, modal));
+  const strip = document.createElement("div");
+  strip.className = "activity34";
+  strip.id = "activity34";
+  strip.dataset.name = n;
+  $("watchAnimal").before(strip);
+  updateActivity();
+  on("watchAnimal", () => showcase(n, modal, s.sun?.y ?? 1));
+  portrait(n, modal, true);
   if (!a.area) {
-    portrait(n, modal, true);
     const nearby = s.trees
       .filter((t) => t.kind !== 2 && dist(t, a) <= 250)
       .sort((x, y) => dist(x, a) - dist(y, a));
@@ -1475,6 +1495,7 @@ async function wildIndex(anchor = null) {
                 });
               mode(-1);
               s.wild = true;
+              a.picked = true;
               a.index = i;
               s.sites = [a, ...s.sites.filter((t) => t !== a)];
               v.fly(a, 130, -0.35, 0.78, true);
@@ -1821,7 +1842,7 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 3.3.0",
+    "森境臺北 3.4.0",
     '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇四項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。步行與街景可在原頁操作。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。街景精細範圍約 1.05 km 見方。點全區可看行政區總覽。區界由國土測繪中心提供，門牌來自臺北市民政局。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭按樹冠形狀、季節葉量估算，重疊處累積遮光，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );
