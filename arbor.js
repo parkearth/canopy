@@ -201,10 +201,12 @@ export function botanical(list, patch = () => {}, studio = false) {
   const root = new T.Group(),
     matrix = new T.Object3D(),
     batches = new Map();
+  let baseY = 0;
   const add = (kind, style, pos, dir, w, h, d, color, spin = 0) => {
     const key = kind + style;
     if (!batches.has(key)) batches.set(key, { kind, style, items: [] });
     matrix.position.copy(pos);
+    matrix.position.y += baseY;
     matrix.quaternion.setFromUnitVectors(up, dir.clone().normalize());
     matrix.rotateY(spin);
     matrix.scale.set(w, h, d);
@@ -212,6 +214,7 @@ export function botanical(list, patch = () => {}, studio = false) {
     batches.get(key).items.push([matrix.matrix.clone(), color]);
   };
   for (const tree of list) {
+    baseY = studio ? 0 : tree.baseY || 0;
     const { p, ph, x, z, h, r } = tree,
       form = p.form,
       rand = rng(((x * 97 + z * 397) | 0) + p.index * 1109 + 23),

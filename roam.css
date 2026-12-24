@@ -7,7 +7,6 @@ body.onFoot
   > :is(
     #dock,
     #districtBar,
-    #panel,
     #restore,
     #clock,
     #quick,
@@ -18,8 +17,7 @@ body.onFoot
     #guide,
     #pin30,
     #wild
-  ),
-body.onFoot #goldStars {
+  ) {
   display: none !important;
 }
 #roam {
@@ -285,4 +283,18 @@ body.onFoot #status {
   #roam #tip36 {
     display: none;
   }
+}
+
+body.onFoot #panel:not([hidden]) {
+  z-index: 45 !important;
+  bottom: max(12px, env(safe-area-inset-bottom)) !important;
+  max-height: 52dvh;
+  overflow-y: auto;
+}
+body.onFoot:has(#panel:not([hidden]))
+  :is(#pad36, #center36, #dash36, #vel36, #trail36) {
+  visibility: hidden;
+}
+body.onFoot #panel :is(#focus, #allAnimal, #fold, #treeWild) {
+  display: none !important;
 }

@@ -25,7 +25,14 @@ export function starLayer(root, s, screen) {
     }
     points = [];
     for (const r of s.goldLocal || []) {
-      const [x, y, ok] = screen(r);
+      const elevation = s.ground?.base(r.x, r.z) || 0;
+      let [x, y, ok] = screen({ ...r, h: r.h + elevation });
+      if (
+        s.player &&
+        y < 65 &&
+        Math.hypot(r.x - s.player.x, r.z - s.player.z) < 28
+      )
+        [x, y, ok] = screen({ ...r, h: elevation + 2.35 });
       if (!ok || x < 0 || y < 0 || x > w || y > h) continue;
       const cy = y - 21;
       let g = points.find((p) => (p.x - x) ** 2 + (p.y - cy) ** 2 < 31 ** 2);

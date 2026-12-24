@@ -276,6 +276,14 @@ export function view(s, ground, tap, moved) {
       for (let [id, h, k, p, mesh] of s.bld) {
         if (!mesh) continue;
         data.set(mesh, offset);
+        if (s.player) {
+          const y = s.ground.base(p[0], p[1]);
+          for (let j = 0; j < mesh.length; j += 3)
+            data[offset + j + 1] +=
+              mesh[j + 1] < 0.2
+                ? Math.min(y, s.ground.base(mesh[j], mesh[j + 2])) - 0.45
+                : y;
+        }
         const tint = 0.83 + 0.17 * Math.abs(Math.sin(p[0] * 0.88 + p[1]));
         for (let j = 0; j < mesh.length; j += 3) {
           let m =
@@ -316,7 +324,14 @@ export function view(s, ground, tap, moved) {
         let x = p[i],
           z = p[i + 1];
         pts.push(new T.Vector2(x, z));
-        pos.push(x, height, z, x, 0, z);
+        pos.push(
+          x,
+          height + s.ground.base(p[0], p[1]),
+          z,
+          x,
+          s.ground.base(x, z) - 0.1,
+          z,
+        );
         colors.push(
           col.r,
           col.g,
@@ -361,6 +376,7 @@ export function view(s, ground, tap, moved) {
     medium = s.trees.filter(
       (t) => Math.abs(t.x - s.cx) < 300 && Math.abs(t.z - s.cz) < 300,
     );
+    for (const t of medium) t.baseY = s.ground.base(t.x, t.z);
     const lookup = new Set(medium);
     trees = new T.Group();
     scene.add(trees);
@@ -531,6 +547,15 @@ export function view(s, ground, tap, moved) {
     tips.receiveShadow = true;
     tipsList = near;
     trees.add(tips, edge);
+    if (s.player)
+      trees.traverse((o) => {
+        if (!o.isInstancedMesh) return;
+        const a = o.instanceMatrix.array;
+        for (let i = 12; i < a.length; i += 16)
+          a[i + 1] += s.ground.base(a[i], a[i + 2]);
+        o.instanceMatrix.needsUpdate = true;
+        o.boundingSphere = null;
+      });
     dirty = true;
   }
   function closeDetail() {
@@ -682,6 +707,64 @@ export function view(s, ground, tap, moved) {
   }
   const stars = starLayer(root, s, screen);
   const actors = gl ? new T.Scene() : null;
+  s.ground = gl && terrain(s, plane, scene);
+  if (gl) patch(s.ground.paths.material, "steps38");
+  s.switchSurface = () => {
+    s.ground.rebuild();
+    buildings();
+    vegetation();
+    lampGeometry();
+    dirty = true;
+  };
+  s.pickGround = (X, Y) => {
+    if (!$("panel").hidden) return s.prepareGround();
+    if (stars.pick(X, Y)) return;
+    ray.setFromCamera({ x: (2 * X) / w - 1, y: 1 - (2 * Y) / h }, cam);
+    const wall = bld?.visible
+      ? (ray.intersectObject(bld, false)[0]?.distance ?? Infinity)
+      : Infinity;
+    const d = ray.ray.direction,
+      c = cam.position;
+    let best = Infinity,
+      hit;
+    for (const a of s.wild ? s.animalHits || [] : []) {
+      if (
+        a.distance < wall &&
+        Math.hypot(X - a.x, Y - a.y) <
+          Math.max(22, Math.min(60, (h * 0.42) / a.distance))
+      ) {
+        hit = () => s.footCards.animal(a.a);
+        best = 0;
+        break;
+      }
+    }
+    function test(t, kind) {
+      const dx = t.x - c.x,
+        dz = t.z - c.z,
+        dist = (dx * d.x + dz * d.z) / Math.max(0.001, d.x * d.x + d.z * d.z);
+      if (dist < 0.2 || dist > 125 || dist > wall + 0.25 || dist >= best)
+        return;
+      const y = c.y + dist * d.y - s.ground.base(t.x, t.z);
+      const error = Math.hypot(dx - d.x * dist, dz - d.z * dist);
+      const pole = kind === "lamp",
+        r = pole ? 0.11 : Math.max(0.14, t.w || 0.2),
+        pad = Math.min(1.15, (17 * dist) / h);
+      if (y < -pad || y > t.h + pad) return;
+      let score = dist + Math.max(0, error - r) * 5;
+      if (error > r + pad) {
+        if (pole || y < t.h * 0.39 || error > Math.min(6, t.h * 0.32) + pad)
+          return;
+        score += 6;
+      }
+      if (score < best) {
+        best = score;
+        hit = () => s.footCards[kind](t);
+      }
+    }
+    if (s.lights) for (const l of s.lamps) test(l, "lamp");
+    for (const t of medium) test(t, "tree");
+    hit?.();
+  };
   const compose = gl ? stillPass(renderer, scene, cam, actors) : null;
   const wildlifeLayout = wildlife(s, (a) => s.visit(a), actors);
   let savedPose,
@@ -719,8 +802,9 @@ export function view(s, ground, tap, moved) {
     light.shadow.camera.updateProjectionMatrix();
     light.shadow.normalBias = on ? 0.046 : 0.23;
     light.shadow.bias = on ? -0.000024 : -0.00021;
-    light.target.position.set(x, 0, z);
-    light.position.set(x + u.x * 1230, u.y * 1230, z + u.z * 1230);
+    const level = s.ground.base(x, z);
+    light.target.position.set(x, level, z);
+    light.position.set(x + u.x * 1230, level + u.y * 1230, z + u.z * 1230);
     shadowAnchor = on ? { x, z, u } : null;
     renderer.shadowMap.needsUpdate = u.y > 0;
   }
@@ -817,7 +901,9 @@ export function view(s, ground, tap, moved) {
     }
     dirty = false;
     shift =
-      w <= 880 && h > 580 && !$("panel").hidden ? Math.min(175, h * 0.2) : 0;
+      !s.player && w <= 880 && h > 580 && !$("panel").hidden
+        ? Math.min(175, h * 0.2)
+        : 0;
     if (gl) {
       if (shift) cam.setViewOffset(w, h, 0, shift, w, h);
       else cam.clearViewOffset();
@@ -912,8 +998,8 @@ export function view(s, ground, tap, moved) {
       pin.style.left = u + "px";
       pin.style.top = y + "px";
     }
+    stars.layout(w, h);
     if (!s.player) {
-      stars.layout(w, h);
       moved(target);
     }
   }
@@ -1019,3 +1105,5 @@ export function view(s, ground, tap, moved) {
     target,
   };
 }
+
+import { terrain } from "./relief.js";

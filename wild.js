@@ -257,7 +257,9 @@ export function wildlife(s, select, scene) {
         : s.sites;
       for (const a of s.wild ? candidates || [] : []) {
         if (Math.abs(a.x - s.cx) > 525 || Math.abs(a.z - s.cz) > 525) continue;
-        const [x, y, ok] = screen(a);
+        const [x, y, ok] = screen(
+          s.player ? { ...a, h: s.ground.base(a.x, a.z) + 1 } : a,
+        );
         if (
           !(s.player && distance(a) < 42) &&
           (!ok ||
@@ -317,6 +319,7 @@ export function wildlife(s, select, scene) {
         );
       }
     }
+    if (!current.size) s.animalHits = [];
     if (
       !current.size ||
       (!changed &&
@@ -330,6 +333,7 @@ export function wildlife(s, select, scene) {
     if (last && now - last < 250)
       smoothing = 0.85 * smoothing + 0.15 * (now - last);
     last = now;
+    s.animalHits = [];
     let used = [];
     for (const [a, m] of current) {
       const elapsed =
@@ -337,11 +341,21 @@ export function wildlife(s, select, scene) {
       m.last = now;
       update(m, reduce.matches && !s.player ? 0 : elapsed);
       const pos = m.model.root.position;
+      const lift = s.ground?.base(pos.x, pos.z) || 0;
+      pos.y += lift;
+      if (m.contact) m.contact.position.y += lift;
       const [x, y, ok] = screen(
         scene
           ? { x: pos.x, h: pos.y + 0.6 * m.model.root.scale.x, z: pos.z }
           : a,
       );
+      if (ok && s.player && m.model.root.visible)
+        s.animalHits.push({
+          a,
+          x,
+          y,
+          distance: Math.hypot(pos.x - s.player.x, pos.z - s.player.z) + 4,
+        });
       m.b.hidden =
         !ok ||
         x < 24 ||

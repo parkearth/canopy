@@ -203,6 +203,7 @@ function registerGold() {
     group.length === 1 ? openGold(group[0]) : goldList(group, true);
 }
 async function openGold(p, fly = false) {
+  if (s.player) fly = false;
   mode(-1, true);
   if (p.id) {
     const r = rows.find((r) => r[3] === p.id);
@@ -656,6 +657,7 @@ async function load(x, z) {
     tell("已離開步行分析範圍");
     if (s.mode === 0) walk();
   }
+  s.ground?.rebuild();
   s.pool = field(s);
   v.lampGeometry();
   s.localBld = s.bld;
@@ -820,7 +822,8 @@ document.addEventListener("click", (e) => {
     : '<button id="local32">在原圖點選起點</button><button id="gps32">以我的位置為起點</button><p>已設好終點。限目前街廓，按附近路網估算，請依現場通行狀況行走。</p>';
   modal(
     street ? "街景" : "步行",
-    localOption +
+    (s.player ? "<p>使用原圖功能會離開第三人稱視角。</p>" : "") +
+      localOption +
       (mapsEmbedKey
         ? "<hr>" +
           (street
@@ -836,6 +839,7 @@ document.addEventListener("click", (e) => {
   if (mapsEmbedKey) $("online32").onclick = () => embed(b.dataset.visit, p);
   function begin(a) {
     close();
+    if (s.player) $("quit36").click();
     mode(-1);
     s.b = p;
     s.a = a;
@@ -849,6 +853,7 @@ document.addEventListener("click", (e) => {
   }
   $("local32").onclick = () => {
     if (!street) return begin(null);
+    if (s.player) $("quit36").click();
     close();
     if (!$("panel").hidden) $("restore").click();
     v.fly(
@@ -890,6 +895,7 @@ document
   .querySelector("dialog")
   .addEventListener("close", () => $("embed32")?.replaceChildren());
 async function select(t, fly = false) {
+  if (s.player) fly = false;
   if (!t) return;
   if (s.mode !== 3) mode(-1, true);
   if (fly) {
@@ -989,7 +995,7 @@ async function select(t, fly = false) {
 }
 function tap(p, t, lamp) {
   const other = region(p);
-  if (other && other !== zone && dist(p, startPoint) > 15)
+  if (!s.player && other && other !== zone && dist(p, startPoint) > 15)
     return cross(other, p);
   if (!ready) return;
   if (action) {
@@ -1994,7 +2000,7 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 3.7.0",
+    "森境臺北 3.8.0",
     '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇四項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。步行與街景可在原頁操作。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。街景精細範圍約 1.05 km 見方。點全區可看行政區總覽。區界由國土測繪中心提供，門牌來自臺北市民政局。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭按樹冠形狀、季節葉量估算，重疊處累積遮光，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );
@@ -2048,9 +2054,19 @@ async function boot() {
   }
   await ensureCity();
 
+  s.ensureRelief = async () => (s.relief ??= await loadRelief(path));
+  s.footCards = {
+    tree: (t) => select(t),
+    lamp: (l) => tap(l, null, l),
+    animal: animalCard,
+  };
   s.visit = animalCard;
-  s.prepareGround=()=>{mode(-1,true);s.sel=null;sun()};
-  s.loadGround=(x,z)=>load(x,z);
+  s.prepareGround = () => {
+    mode(-1, true);
+    s.sel = null;
+    sun();
+  };
+  s.loadGround = (x, z) => load(x, z);
   v = view(s, ground, tap, moved);
   $("macro").hidden = !s.gl;
   text("engine", s.gl ? "3D" : "2D");
@@ -2320,3 +2336,5 @@ $("dial").onpointerdown = (e) => {
 $("dial").onpointermove = (e) => {
   if ($("dial").hasPointerCapture(e.pointerId)) dial(e);
 };
+
+import { loadRelief } from "./relief.js";

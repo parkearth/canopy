@@ -1,3 +1,4 @@
+import { footing } from "./footing.js";
 import { contacts } from "./contact.js";
 import * as T from "./vendor/three.module.min.js";
 import { geometry } from "./habitat.js";
@@ -47,6 +48,10 @@ export function roaming(s, actors, cam, target, start, restore) {
     knob = $("pad36").querySelector("b"),
     pad = $("pad36"),
     look = $("look36");
+  let placeFeet,
+    eyeY,
+    hill = 0;
+  const level = { value: 0 };
   let token = 0,
     obj,
     mix,
@@ -184,15 +189,16 @@ export function roaming(s, actors, cam, target, start, restore) {
     depthFunc: T.LessDepth,
   });
   silhouette.onBeforeCompile = (shader) => {
+    shader.uniforms.level38 = level;
     shader.uniforms.drop = shadowDir;
     shader.vertexShader =
-      "uniform vec2 drop;\n" +
+      "uniform float level38;uniform vec2 drop;\n" +
       shader.vertexShader.replace(
         "#include <project_vertex>",
         `
       vec4 pt=modelMatrix*vec4(transformed,1.);
-      pt.xz+=drop*max(pt.y,0.);
-      pt.y=.012;
+      pt.xz+=drop*max(pt.y-level38,0.);
+      pt.y=level38+.012;
       vec4 mvPosition=viewMatrix*pt;
       gl_Position=projectionMatrix*mvPosition;`,
       );
@@ -214,7 +220,10 @@ export function roaming(s, actors, cam, target, start, restore) {
     $("msg36").textContent = "正在載入" + names[k] + "…";
     try {
       const { GLTFLoader } = await import("./vendor/GLTFLoader.js");
-      const gltf = await new GLTFLoader().loadAsync("players/" + k + ".glb");
+      const [gltf] = await Promise.all([
+        new GLTFLoader().loadAsync("players/" + k + ".glb"),
+        s.ensureRelief(),
+      ]);
       if (seq !== token || !picker.open) {
         dispose(gltf.scene);
         return;
@@ -243,9 +252,13 @@ export function roaming(s, actors, cam, target, start, restore) {
           inWater: (x, z) => geometry(s).waters.some((p) => contains(p, x, z)),
         };
         actors.add(pivot, fill);
+        s.ground.update(p.x, p.z);
+        s.switchSurface();
+        eyeY = s.ground.floor(p.x, p.z);
         hud.hidden = false;
         document.body.classList.add("onFoot");
         last = 0;
+        hill = 0;
       }
       if (k === "deer" && blocked(s.player.x, s.player.z, true, 1.03)) {
         const free = spawn();
@@ -287,12 +300,13 @@ export function roaming(s, actors, cam, target, start, restore) {
           acts[clip.name] = mix.clipAction(clip);
       checkedTiles = null;
       animate("Idle");
-      mix.update(0.18);
+      if (hero !== "deer") mix.update(0.18);
+      placeFeet = footing(pivot, obj, skin, k === "deer", s.ground);
       s.player.changed = true;
       $("who36").querySelector("img").src = "players/" + k + ".webp";
       $("who36").querySelector("b").textContent = names[k];
       picker.close();
-      tip("左側搖桿移動　·　滑動畫面轉向");
+      tip("滑動轉向 · 點樹木、路燈或動物看卡片");
     } catch (e) {
       console.error(e);
       if (seq === token)
@@ -316,7 +330,10 @@ export function roaming(s, actors, cam, target, start, restore) {
     hero = state = "";
     hud.hidden = true;
     document.body.classList.remove("onFoot");
+    s.prepareGround();
     s.player = null;
+    placeFeet = null;
+    s.switchSurface();
     restore(yaw);
   }
   $("quit36").onclick = leave;
@@ -359,20 +376,42 @@ export function roaming(s, actors, cam, target, start, restore) {
   };
   look.onpointerdown = (e) => {
     if (drag) return;
-    drag = { i: e.pointerId, x: e.clientX, y: e.clientY };
+    drag = {
+      sx: e.clientX,
+      sy: e.clientY,
+      i: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+    };
     look.setPointerCapture(e.pointerId);
   };
   look.onpointermove = (e) => {
     if (drag?.i !== e.pointerId || !s.player) return;
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 7)
+      drag.moved = true;
     yaw -= (e.clientX - drag.x) * 0.006;
     pitch = clamp(pitch + (e.clientY - drag.y) * 0.004, -0.08, 0.83);
     drag.x = e.clientX;
     drag.y = e.clientY;
     s.player.changed = true;
   };
+  look.onpointerup = (e) => {
+    if (
+      drag?.i === e.pointerId &&
+      !drag.moved &&
+      Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8
+    ) {
+      reset();
+      s.pickGround(e.clientX, e.clientY);
+    }
+  };
   look.onlostpointercapture = () => (drag = null);
   addEventListener("keydown", (e) => {
     if (!s.player || picker.open) return;
+    if (!$("panel").hidden) {
+      if (e.code === "Escape") s.prepareGround();
+      return;
+    }
     if (e.code === "Escape") return leave();
     if (/^(Key[WASD]|Arrow.+|ShiftLeft|ShiftRight)$/.test(e.code)) {
       e.preventDefault();
@@ -389,7 +428,14 @@ export function roaming(s, actors, cam, target, start, restore) {
     const p = s.player,
       dt = clamp((time - last) * 0.001, 0, 0.09);
     last = time;
-    if (picker.open || document.hidden) return false;
+    if (
+      picker.open ||
+      document.hidden ||
+      !$("panel").hidden ||
+      document.querySelector("dialog[open]")
+    )
+      return false;
+    s.ground.update(p.x, p.z);
     const turn = key("ArrowLeft") - key("ArrowRight");
     yawRate += (turn * 2.15 - yawRate) * (1 - Math.exp(-dt * 12));
     yaw += yawRate * dt;
@@ -425,8 +471,14 @@ export function roaming(s, actors, cam, target, start, restore) {
         }
       }
     }
-    const x = p.x + vx * dt,
-      z = p.z + vz * dt;
+    const dirLength = Math.max(0.01, Math.hypot(vx, vz));
+    const incline =
+      s.ground.floor(p.x + vx / dirLength, p.z + vz / dirLength) -
+      s.ground.floor(p.x, p.z);
+    const pace =
+      1 / (1 + Math.min(0.92, Math.abs(incline) * (incline > 0 ? 1.45 : 0.6)));
+    const x = p.x + vx * dt * pace,
+      z = p.z + vz * dt * pace;
     if (
       !inside(zone, { x, z }) ||
       Math.max(Math.abs(x - s.cx), Math.abs(z - s.cz)) > 440
@@ -435,7 +487,7 @@ export function roaming(s, actors, cam, target, start, restore) {
       p.boundary = true;
     } else {
       p.boundary = false;
-      move(p, vx * dt, vz * dt, hero === "deer" ? 1.01 : 0.43);
+      move(p, vx * dt * pace, vz * dt * pace, hero === "deer" ? 1.01 : 0.43);
     }
     p.speed = Math.hypot(p.x - prevX, p.z - prevZ) / Math.max(dt, 0.001);
     const turnBy =
@@ -505,9 +557,12 @@ export function roaming(s, actors, cam, target, start, restore) {
       0.45 * reachSun * Math.cos(cast.rotation.y),
     );
     cast.scale.set(0.8, 1 + reachSun, 1);
-    mix.update(dt);
-    pivot.position.set(p.x, 0.025, p.z);
+    if (hero !== "deer") mix.update(dt);
+    const groundY = (level.value = s.ground.floor(p.x, p.z));
+    eyeY += (groundY - eyeY) * (1 - Math.exp(-dt * 14));
+    pivot.position.set(p.x, groundY, p.z);
     pivot.rotation.y = heading;
+    placeFeet(dt, animSpeed, p.speed * dt);
     const sp = Math.round(p.speed * 36);
     if (sp !== prevSpeed) {
       $("vel36").textContent = (sp / 10).toFixed(1) + " km/h";
@@ -537,9 +592,18 @@ export function roaming(s, actors, cam, target, start, restore) {
       clearance,
       arm + (clearance - arm) * (1 - Math.exp(-dt * 4.5)),
     );
+    const grade = clamp(
+      (s.ground.base(p.x - sin * 5, p.z - cos * 5) - s.ground.base(p.x, p.z)) /
+        5,
+      -0.4,
+      0.48,
+    );
+    hill += (grade - hill) * (1 - Math.exp(-dt * 5));
     const fov = 55 + Math.min(1, p.speed / 5.5) * 4 + Math.max(0, 3 - arm) * 4;
     const changed =
       p.changed ||
+      Math.abs(grade - hill) > 0.001 ||
+      Math.abs(groundY - eyeY) > 0.002 ||
       p.speed > 0 ||
       Math.abs(delta) > 0.0003 ||
       Math.abs(smoothPitch - pitch) > 0.0003 ||
@@ -550,14 +614,23 @@ export function roaming(s, actors, cam, target, start, restore) {
       lens += (fov - lens) * (1 - Math.exp(-dt * 6));
       cam.fov = lens;
       cam.updateProjectionMatrix();
-      const eye = hero === "deer" ? 1.39 : 1.19;
+      const eye = eyeY + (hero === "deer" ? 1.39 : 1.19);
       const lift = Math.min(1, Math.max(0, (3.6 - arm) / 3.2));
       cam.position.set(
         p.x + arm * sin,
-        eye + arm * Math.tan(smoothPitch) + lift * 3.55,
+        eye + arm * Math.tan(smoothPitch - hill * 0.66) + lift * 3.55,
         p.z + arm * cos,
       );
       target.set(p.x, eye - lift * 0.4, p.z);
+      for (let i = 1; i <= 6; i++) {
+        const f = i / 6,
+          limit =
+            s.ground.floor(p.x + f * arm * sin, p.z + f * arm * cos) + 0.32;
+        cam.position.y = Math.max(
+          cam.position.y,
+          target.y + (limit - target.y) / f,
+        );
+      }
       cam.lookAt(target);
     }
     return {

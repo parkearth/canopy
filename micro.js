@@ -109,9 +109,10 @@ export function micro(s, mobile, uniforms, scene) {
           const h = 0.025 + 0.069 * rand(),
             w = 0.005 + rand() * 0.011,
             bright = 0.4 + 0.6 * rand();
-          position.setXYZ(i, u - w, 0, v - w);
-          position.setXYZ(i + 1, u + w, 0, v + w);
-          position.setXYZ(i + 2, u + 0.065 * rand(), h, v - 0.033);
+          const level = s.ground.base(u, v);
+          position.setXYZ(i, u - w, level, v - w);
+          position.setXYZ(i + 1, u + w, level, v + w);
+          position.setXYZ(i + 2, u + 0.065 * rand(), h + level, v - 0.033);
           for (let n = 0; n < 3; n++) {
             const l = bright * (n === 2 ? 1 : 0.57);
             color.setXYZ(i++, l * 0.28, l * 0.48, l * 0.105);

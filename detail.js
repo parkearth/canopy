@@ -81,7 +81,7 @@ export function grove(trees, patch) {
       color = new T.Color(t.color),
       palm = /椰|棕/.test(t.name),
       needle = /松|杉|柏/.test(t.name);
-    const pt = (x, y, z) => new V(x + t.x, y, z + t.z);
+    const pt = (x, y, z) => new V(x + t.x, y + (t.baseY || 0), z + t.z);
     const limb = (a, b, w) => {
       let delta = b.clone().sub(a);
       dummy.position.lerpVectors(a, b, 0.5);

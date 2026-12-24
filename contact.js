@@ -117,6 +117,12 @@ export function contacts(s) {
         z += h.z * (h.depth + 0.001);
       }
       if (hit(x, z, r - 0.002) || Math.hypot(x - p.x, z - p.z) > 0.19) break;
+      if (
+        s.player &&
+        s.ground &&
+        Math.abs(s.ground.floor(x, z) - s.ground.floor(p.x, p.z)) > 0.38
+      )
+        break;
       p.x = x;
       p.z = z;
     }

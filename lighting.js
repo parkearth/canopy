@@ -114,17 +114,18 @@ export function street(s, uniforms) {
     colors = [],
     flux = [];
   s.lamps.forEach((t, i) => {
-    transform.position.set(t.x, t.h / 2, t.z);
+    const y = s.ground?.base(t.x, t.z) || 0;
+    transform.position.set(t.x, y + t.h / 2, t.z);
     transform.scale.set(1, t.h, 1);
     transform.updateMatrix();
     pole.setMatrixAt(i, transform.matrix);
-    transform.position.y = t.h;
+    transform.position.y = y + t.h;
     transform.scale.set(0.25, 0.16, 0.25);
     transform.updateMatrix();
     bulb.setMatrixAt(i, transform.matrix);
     let color = new T.Color(t.color);
     bulb.setColorAt(i, color);
-    positions.push(t.x, t.h, t.z);
+    positions.push(t.x, y + t.h, t.z);
     colors.push(color.r, color.g, color.b);
     flux.push(t.power);
   });
@@ -158,7 +159,8 @@ export function street(s, uniforms) {
     n,
   );
   s.lamps.forEach((t, i) => {
-    transform.position.set(t.x, t.h + 0.135, t.z);
+    const y = s.ground?.base(t.x, t.z) || 0;
+    transform.position.set(t.x, y + t.h + 0.135, t.z);
     transform.scale.set(1, 1, 1);
     transform.updateMatrix();
     cap.setMatrixAt(i, transform.matrix);
@@ -246,7 +248,7 @@ float band(float v,float center,float width,float aa){return 1.-smoothstep(width
  }
  vec2 lUV=(worldPoint.xz-uOrigin)/1050.+.5;
  vec3 pool=texture2D(uLamp,vec2(lUV.x,1.-lUV.y)).rgb;
- float lampStrength=uNight*exp(-max(0.,worldPoint.y-4.)*.19);
+ float lampStrength=uNight*exp(-max(0.,worldPoint.y-uEye.y*uEye.w-4.)*.19);
  outgoingLight+=pool*lampStrength*(.14+diffuseColor.rgb*1.25)*${kind === "ground" ? "1.4" : ".84"};
  ${
    kind === "ground"
@@ -334,7 +336,7 @@ float band(float v,float center,float width,float aa){return 1.-smoothstep(width
   float tileTone=noise21(floor(wall37));
   float weathering=stone(uv*vec2(2.2,.32))*.12+stone(uv*12.)*.07;
   base*=mix(1.,.79+tileTone*.16+weathering-grout*.19,near37);
-  base*=1.-.34*near37*exp(-worldPoint.y*1.75);
+  base*=1.-.34*near37*exp(-max(0.,worldPoint.y-(uEye.y-1.2)*uEye.w)*1.75);
   float sill=band(cell.y,y0-.034,.009,aa.y)*step(x0-.04,edge.x);
   base+=vec3(.125,.12,.096)*sill*near37*(1.-uDusk);
   base*=1.-.33*band(cell.y,y0-.055,.013,aa.y)*near37;
@@ -368,7 +370,7 @@ float band(float v,float center,float width,float aa){return 1.-smoothstep(width
  grainUV.x+=stone(grainUV*.5)*.9;
  float fissure=stone(grainUV*vec2(3.5,1.4));
  outgoingLight*=1.-uEye.w*.34*(1.-near37);
- float moss37=smoothstep(.49,.72,stone(worldPoint.xz*6.+worldPoint.y*1.3))*exp(-worldPoint.y*.75);
+ float moss37=smoothstep(.49,.72,stone(worldPoint.xz*6.+worldPoint.y*1.3))*exp(-max(0.,worldPoint.y-(uEye.y-1.2)*uEye.w)*.75);
  outgoingLight*=mix(1.,.71+.57*fissure,near37);
  outgoingLight=mix(outgoingLight,outgoingLight*vec3(.63,1.22,.46),moss37*near37);
  float furrow=abs(stone(grainUV)-.5);
@@ -383,6 +385,19 @@ float band(float v,float center,float width,float aa){return 1.-smoothstep(width
  outgoingLight+=diffuseColor.rgb*vec3(1.12,1.,.46)*translucency37*.75*near37*(1.-uDusk);
  outgoingLight+=diffuseColor.rgb*(.055+.17*(1.-uDusk))*(1.-abs(normal.z));
  outgoingLight*=.83+.32*noise21(floor(worldPoint.xz*3.+worldPoint.y));
+ `
+     : ""
+ }
+ ${
+   kind === "steps38"
+     ? `
+ vec2 stoneUV=worldPoint.xz+worldPoint.y*vec2(.14,.39);
+ float grit38=noise21(floor(stoneUV*92.));
+ float grain38=stone(stoneUV*8.);
+ float damp38=smoothstep(.47,.82,stone(stoneUV*1.55)*.7+grain38*.3);
+ outgoingLight*=.80+.24*grit38+.2*grain38;
+ outgoingLight*=mix(vec3(1.),vec3(.58,.66,.52),damp38);
+ outgoingLight+=uWet*(pool*uNight+.03)*pow(max(0.,1.-abs(normal.z)),3.);
  `
      : ""
  }
