@@ -4,7 +4,7 @@ import { profiles } from "./rhythm.js";
 export const aerial = (p) =>
   ["perch", "night", "soar", "forage"].includes(p.mode);
 const cache = new WeakMap();
-function geometry(s) {
+export function geometry(s) {
   const prev = cache.get(s);
   if (prev && prev.b === s.bld && prev.l === s.land && prev.r === s.roads)
     return prev;

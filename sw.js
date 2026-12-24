@@ -1,12 +1,19 @@
 const prefix = "canopy2-" + self.registration.scope + "-",
-  version = prefix + "350";
+  version = prefix + "360";
 const files = [
   "./",
   "index.html",
   "zones/protected-index.json",
   "protected.js",
   "protected.css",
+  ...["male", "female", "deer", "herbalist"].map(
+    (n) => "players/" + n + ".webp",
+  ),
   "entry.js",
+  "roam.css",
+  "roam.js",
+  "vendor/GLTFLoader.js",
+  "vendor/BufferGeometryUtils.js",
   "entry.css",
   "canopy330-180.png",
   "ink.css",

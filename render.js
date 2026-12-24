@@ -1,4 +1,5 @@
 import { starLayer } from "./protected.js";
+import { roaming } from "./roam.js";
 import { botanical } from "./arbor.js";
 import { barkTone } from "./botany.js";
 import { stillPass } from "./still.js";
@@ -527,8 +528,8 @@ export function view(s, ground, tap, moved) {
     dirty = true;
   }
   function closeDetail() {
-    const desired = len < 64 && !flight && !dragging;
-    if (!desired && (!fine || len < 74)) return;
+    const desired = !s.player && len < 64 && !flight && !dragging;
+    if (!desired && (!fine || (!s.player && len < 74))) return;
     if (
       desired &&
       fineAnchor &&
@@ -669,11 +670,53 @@ export function view(s, ground, tap, moved) {
   const actors = gl ? new T.Scene() : null;
   const compose = gl ? stillPass(renderer, scene, cam, actors) : null;
   const wildlifeLayout = wildlife(s, (a) => s.visit(a), actors);
+  let savedPose,
+    loadingGround = false;
+  const step = roaming(
+    s,
+    actors,
+    cam,
+    target,
+    () => {
+      s.prepareGround();
+      savedPose = { d: Math.max(len, 100), tilt };
+      flight = null;
+      dragging = false;
+      closeTarget = null;
+      controls.enabled = false;
+      cam.fov = 55;
+      cam.updateProjectionMatrix();
+      len = 5;
+      dirty = true;
+      return angle;
+    },
+    (a) => {
+      cam.fov = 44;
+      cam.updateProjectionMatrix();
+      controls.enabled = true;
+      position(target.x, target.z, savedPose.d, a, savedPose.tilt, 0);
+    },
+  );
   function frame(time) {
     requestAnimationFrame(frame);
     if (s.over) return;
     if (flight) flight(time);
-    if (gl) {
+    const foot = s.player && step(time);
+    if (s.player) {
+      if (foot?.changed) {
+        dirty = true;
+        angle = foot.yaw;
+      }
+      if (
+        !loadingGround &&
+        Math.max(Math.abs(s.player.x - s.cx), Math.abs(s.player.z - s.cz)) > 178
+      ) {
+        loadingGround = true;
+        s.loadGround(s.player.x, s.player.z).finally(
+          () => (loadingGround = false),
+        );
+      }
+    } else if (gl) {
       controls.update();
       target.copy(controls.target);
     }
@@ -711,7 +754,7 @@ export function view(s, ground, tap, moved) {
         gl &&
         !document.hidden &&
         !modalOpen &&
-        wildlifeLayout(screen, w, h, len, time, false)
+        (wildlifeLayout(screen, w, h, len, time, false) || foot)
       )
         compose(true, true, false, light, ambient);
       return;
@@ -724,10 +767,14 @@ export function view(s, ground, tap, moved) {
       else cam.clearViewOffset();
       scene.fog.density =
         (0.16 + 0.06 * s.cloud + 0.18 * s.wet) / Math.max(260, len);
-      const moving = dragging || Boolean(flight);
+      const moving = dragging || Boolean(flight) || !!foot?.moving;
       if (moving && previousFrame && time - previousFrame > 45) moveQuality = 1;
       previousFrame = moving ? time : 0;
-      const ratio = moving ? Math.min(moveQuality, devicePixelRatio) : resting;
+      const ratio = s.player
+        ? Math.min(devicePixelRatio, mobile ? 1.18 : 1.45)
+        : moving
+          ? Math.min(moveQuality, devicePixelRatio)
+          : resting;
       if (ratio !== lastRatio) renderer.setPixelRatio((lastRatio = ratio));
       if (trees) {
         closeDetail();
@@ -746,7 +793,7 @@ export function view(s, ground, tap, moved) {
       ring.visible = !!s.sel && len >= 64;
       cam.updateMatrixWorld();
       const active = wildlifeLayout(screen, w, h, len, time, true);
-      compose(active, !moving, true, light, ambient);
+      compose(active || !!s.player, !moving, true, light, ambient);
     } else {
       ctx.fillStyle = "#173431";
       ctx.fillRect(0, 0, w, h);
@@ -794,8 +841,10 @@ export function view(s, ground, tap, moved) {
       pin.style.left = u + "px";
       pin.style.top = y + "px";
     }
-    stars.layout(w, h);
-    moved(target);
+    if (!s.player) {
+      stars.layout(w, h);
+      moved(target);
+    }
   }
   canvas.addEventListener("pointerdown", (e) => {
     if (!e.isPrimary) {

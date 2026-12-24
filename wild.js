@@ -102,7 +102,73 @@ export function update(m, dt) {
     }
   }
 
-  motion(fly ? t : m.localTime, fly, pace, level, swim);
+  const player = m.s.player;
+  if (player && home.valid) {
+    const pos = root.position;
+    const dx = pos.x - player.x,
+      dz = pos.z - player.z;
+    const d = Math.hypot(dx, dz);
+    if (!m.escape && d < (player.speed > 2.5 ? 14 : 9) && (m.cool || 0) <= 0) {
+      let best = -1,
+        goal;
+      const bearing = Math.atan2(dz, dx);
+      for (const offset of [0, 0.48, -0.48, 1, -1, 1.55, -1.55, 2.1, -2.1]) {
+        const x = Math.cos(bearing + offset),
+          z = Math.sin(bearing + offset);
+        let reach = 0;
+        for (let r = 0.4; r <= (airborne ? 18 : swim ? 4 : 11); r += 0.4) {
+          const X = pos.x + r * x,
+            Z = pos.z + r * z;
+          if (swim ? !player.inWater(X, Z) : player.blocked(X, Z, !airborne))
+            break;
+          reach = r;
+        }
+        const score = reach * (1 - 0.31 * Math.abs(offset));
+        if (score > best) {
+          goal = new T.Vector3(
+            pos.x + x * reach,
+            airborne ? pos.y + 5 : swim ? -0.2 : 0,
+            pos.z + z * reach,
+          );
+          best = score;
+        }
+      }
+      m.escape = { start: pos.clone(), goal, age: 0 };
+      player.alert?.(root.name);
+    }
+    m.cool = Math.max(0, (m.cool || 0) - dt);
+    if (m.escape) {
+      const e = m.escape;
+      if (e.age > 3.9 && e.age < 4.3 && d < 10) e.age = 3.92;
+      else e.age += dt;
+      const u = Math.min(1, e.age / (airborne ? 1.4 : 1.85)),
+        out = 1 - (1 - u) ** 2;
+      const back = Math.max(0, Math.min(1, (e.age - 4) / 3));
+      const calm = pos.clone();
+      pos.lerpVectors(e.start, e.goal, out);
+      if (airborne) pos.y += Math.sin(Math.PI * u) * 1.6;
+      if (back > 0) pos.lerp(calm, back * back * (3 - 2 * back));
+      const dir = back > 0 ? calm : e.goal;
+      root.rotation.set(
+        0,
+        -Math.atan2(
+          dir.z - (back > 0 ? e.goal : e.start).z,
+          dir.x - (back > 0 ? e.goal : e.start).x,
+        ),
+        0,
+      );
+      fly = airborne ? 1 : 0;
+      pace = u < 1 ? 1 : back > 0 ? 0.6 : 0;
+      motion(2.3 * e.age, fly, pace, 1, swim);
+      if (e.age >= 7) {
+        m.escape = null;
+        m.cool = 1.5;
+      }
+    } else motion(fly ? t : m.localTime, fly, pace, level, swim);
+  } else {
+    m.escape = null;
+    motion(fly ? t : m.localTime, fly, pace, level, swim);
+  }
 
   if (m.contact) {
     const pos = root.position;
@@ -183,16 +249,23 @@ export function wildlife(s, select, scene) {
       limit = mobile ? 4 : 8;
     if (changed) {
       const next = [];
-      for (const a of s.wild ? s.sites || [] : []) {
+      const distance = (a) => Math.hypot(a.x - s.player.x, a.z - s.player.z);
+      const candidates = s.player
+        ? (s.sites || [])
+            .filter((a) => distance(a) < 100)
+            .sort((a, b) => distance(a) - distance(b))
+        : s.sites;
+      for (const a of s.wild ? candidates || [] : []) {
         if (Math.abs(a.x - s.cx) > 525 || Math.abs(a.z - s.cz) > 525) continue;
         const [x, y, ok] = screen(a);
         if (
-          !ok ||
-          x < 15 ||
-          x > w - 15 ||
-          y < 75 ||
-          y > h - 70 ||
-          next.some((b) => Math.hypot(b.x - x, b.y - y) < 68)
+          !(s.player && distance(a) < 42) &&
+          (!ok ||
+            x < 15 ||
+            x > w - 15 ||
+            y < 75 ||
+            y > h - 70 ||
+            next.some((b) => Math.hypot(b.x - x, b.y - y) < 68))
         )
           continue;
         preferActive(a);
@@ -240,7 +313,7 @@ export function wildlife(s, select, scene) {
           m.b.title = m.home.setting + " · " + profiles[m.row[0]].cue;
         }
         m.model.root.scale.setScalar(
-          Math.min(2.8, Math.max(0.52, len * 0.016)),
+          s.player ? 1 : Math.min(2.8, Math.max(0.52, len * 0.016)),
         );
       }
     }
@@ -262,7 +335,7 @@ export function wildlife(s, select, scene) {
       const elapsed =
         m.last == null ? 0 : Math.min(0.12, (now - m.last) / 1000);
       m.last = now;
-      update(m, reduce.matches ? 0 : elapsed);
+      update(m, reduce.matches && !s.player ? 0 : elapsed);
       const pos = m.model.root.position;
       const [x, y, ok] = screen(
         scene
