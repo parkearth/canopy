@@ -158,6 +158,15 @@ export function overview(s, v, rows, jump, cross, tell) {
       const radius = Math.max(5, 1.8 / k);
       for (const a of rows)
         if (a[2] !== 2) g.fillRect(a[0], -a[1], radius, radius);
+      g.fillStyle = "#ffc531";
+      g.strokeStyle = "#794300";
+      g.lineWidth = 1 / k;
+      for (const p of s.gold) {
+        g.beginPath();
+        g.arc(p.x, p.z, 2.6 / k, 0, 7);
+        g.fill();
+        g.stroke();
+      }
       bitmap = img;
       paint();
     } catch {
@@ -180,12 +189,12 @@ export function overview(s, v, rows, jump, cross, tell) {
     $("mapTitle").textContent =
       zone.name +
       "　" +
-      zone.n.toLocaleString() +
+      (zone.n + zone.extra).toLocaleString() +
       " 株樹木 · " +
       zone.lamps.toLocaleString() +
       " 筆路燈";
     $("mapNote").textContent =
-      "綠點為樹籍，橘點為視心。點區內看街廓，點鄰區切換。";
+      "綠點為樹籍，金點為受保護樹木。點區內看街廓，點鄰區切換。";
     build();
   }
   function close() {

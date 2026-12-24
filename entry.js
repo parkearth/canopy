@@ -11,10 +11,12 @@ function choose(d) {
   $("park").textContent = d.park;
   $("go").textContent = "進入" + d.name;
   $("note").textContent =
-    d.n.toLocaleString() +
+    (d.n + d.extra).toLocaleString() +
     " 株樹木　·　" +
     d.lamps.toLocaleString() +
-    " 筆路燈";
+    " 筆路燈\n★ 保護名冊 " +
+    d.protected +
+    " 筆";
 }
 async function start(d, p, options) {
   if (working) return;

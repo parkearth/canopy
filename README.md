@@ -1,6 +1,10 @@
-# 森境臺北 · Taipei Canopy 3.4.0
+# 森境臺北 · Taipei Canopy 3.5.0
 
 可直接部署至 GitHub Pages。把本層全部內容複製到 canopy 儲存庫根目錄，保留 .git、.nojekyll 和已設定的 config.js。一般地圖免金鑰。[部署說明](DEPLOY.md) · [新增照片與授權](PHOTOS34.md) · [舊版資料說明](CHECK.md)
+
+## 3.5.0 受保護樹木
+
+[操作、來源與判定方法](PROTECTED.md) · [逐筆查核表](protected-audit.csv)
 
 ## 3.4.0 日夜生態
 

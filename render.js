@@ -1,3 +1,4 @@
+import { starLayer } from "./protected.js";
 import { botanical } from "./arbor.js";
 import { barkTone } from "./botany.js";
 import { stillPass } from "./still.js";
@@ -664,6 +665,7 @@ export function view(s, ground, tap, moved) {
       true,
     ];
   }
+  const stars = starLayer(root, s, screen);
   const actors = gl ? new T.Scene() : null;
   const compose = gl ? stillPass(renderer, scene, cam, actors) : null;
   const wildlifeLayout = wildlife(s, (a) => s.visit(a), actors);
@@ -704,6 +706,7 @@ export function view(s, ground, tap, moved) {
       windFrame = time;
     }
     if (!dirty) {
+      if (!document.hidden && !modalOpen) stars.paint(time);
       if (
         gl &&
         !document.hidden &&
@@ -778,7 +781,8 @@ export function view(s, ground, tap, moved) {
     if (s.sel && len >= 64) {
       let [x, y, ok] = screen(s.sel);
       $("mark").hidden = !ok || x < 0 || y < 0 || x > w || y > h;
-      $("mark").style.left = x + "px";
+      $("mark").style.left =
+        (s.sel.gold ? x + (x > w / 2 ? -72 : 72) : x) + "px";
       $("mark").style.top = y - 4 + "px";
     } else $("mark").hidden = true;
     if (!gl) wildlifeLayout(screen, w, h, len, time, true);
@@ -790,6 +794,7 @@ export function view(s, ground, tap, moved) {
       pin.style.left = u + "px";
       pin.style.top = y + "px";
     }
+    stars.layout(w, h);
     moved(target);
   }
   canvas.addEventListener("pointerdown", (e) => {
@@ -813,6 +818,7 @@ export function view(s, ground, tap, moved) {
     let d = Math.hypot(start[0] - e.clientX, start[1] - e.clientY);
     start = null;
     if (d > 6 || e.button !== 0) return;
+    if (stars.pick(e.clientX, e.clientY)) return;
     if (gl) {
       ray.setFromCamera(
         new T.Vector2((e.clientX / w) * 2 - 1, 1 - (e.clientY / h) * 2),

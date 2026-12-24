@@ -1,8 +1,11 @@
 const prefix = "canopy2-" + self.registration.scope + "-",
-  version = prefix + "340";
+  version = prefix + "350";
 const files = [
   "./",
   "index.html",
+  "zones/protected-index.json",
+  "protected.js",
+  "protected.css",
   "entry.js",
   "entry.css",
   "canopy330-180.png",

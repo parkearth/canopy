@@ -1,3 +1,4 @@
+import { goldCard } from "./protected.js";
 import { indicator } from "./rhythm.js";
 import { references } from "./ecology.js";
 const mammals = references(region);
@@ -169,12 +170,138 @@ function cells(x, z) {
     }
   return nearby;
 }
+let protectedRows = [],
+  byTree = new Map();
+function registerGold() {
+  const cache = new Map(D.map((v, i) => [v, i]));
+  const key = (v) => {
+    if (!cache.has(v)) cache.set(v, D.push(v) - 1);
+    return cache.get(v);
+  };
+  for (const p of protectedRows) {
+    if (p.status === "new") {
+      const a = p.a;
+      rows.push([
+        p.x,
+        -p.z,
+        1,
+        p.id,
+        key(zone.name),
+        key(a[5]),
+        key(p.name),
+        0,
+        Math.round(+a[3] * 10000) / 100,
+        key(""),
+        key(""),
+        key(""),
+      ]);
+    }
+    if (p.id) byTree.set(p.id, p);
+  }
+  s.gold = protectedRows;
+  s.goldOpen = (group) =>
+    group.length === 1 ? openGold(group[0]) : goldList(group, true);
+}
+async function openGold(p, fly = false) {
+  mode(-1, true);
+  if (p.id) {
+    const r = rows.find((r) => r[3] === p.id);
+    if (r) return select(info(r), fly);
+  }
+  if (fly) {
+    v.fly(p, 170, -0.42, 0.83, true);
+    await load(p.x, p.z);
+  }
+  panel(p.a[1], goldCard(p, esc) + external(p), "★ 受保護樹木　" + p.a[0]);
+  sun();
+}
+let goldIndex;
+function goldList(group = protectedRows, cluster = false) {
+  modal(
+    cluster ? "附近受保護樹木" : "★ 受保護樹木 · " + zone.name,
+    '<input id="query" placeholder="全市保護編號，或本區樹種、地址"><p id="goldTotal"></p><div id="goldResults"></div>',
+  );
+  const input = $("query"),
+    box = $("goldResults");
+  const sorted = group
+    .slice()
+    .sort((a, b) => dist(a, v.target) - dist(b, v.target));
+  const simple = (v) => v.toLowerCase().replaceAll("台", "臺");
+  function list() {
+    const q = simple(input.value.trim()).split(/\s+/);
+    const results = sorted.filter((p) =>
+      q.every((k) => simple([p.id, p.name, ...p.a].join(" ")).includes(k)),
+    );
+    const exact = results.findIndex((p) => p.a[0] === q[0]);
+    if (exact > 0) results.unshift(results.splice(exact, 1)[0]);
+    text(
+      "goldTotal",
+      results.length + " 筆 · 金星代表保護名冊位置，數字代表鄰近筆數。",
+    );
+    box.replaceChildren();
+    let i = 0;
+    function more() {
+      for (const p of results.slice(i, i + 40)) {
+        const b = document.createElement("button");
+        b.innerHTML =
+          "★ " +
+          esc(p.a[1]) +
+          "　#" +
+          esc(p.a[0]) +
+          "<small>" +
+          esc(p.a[5]) +
+          "</small>";
+        b.onclick = () => {
+          close();
+          openGold(p, true);
+        };
+        box.append(b);
+      }
+      i += 40;
+      if (i < results.length) {
+        const b = document.createElement("button");
+        b.textContent = "顯示更多";
+        b.onclick = () => {
+          b.remove();
+          more();
+        };
+        box.append(b);
+      }
+    }
+    more();
+    if (!cluster && q.length === 1 && /^\d+$/.test(q[0]) && exact < 0) {
+      const id = q[0];
+      (goldIndex ??= get("zones/protected-index.json"))
+        .then((idx) => {
+          if (input.value.trim() !== id || !idx[id]) return;
+          const [d, x, z, n] = idx[id];
+          if (d === zone.id) return;
+          const b = document.createElement("button");
+          b.textContent =
+            "★ " + n + "　#" + id + " · " + zones[d - 1].name + " ↗";
+          b.onclick = () => {
+            close();
+            cross(zones[d - 1], { x, z }, false, { protected: id });
+          };
+          box.prepend(b);
+          text("goldTotal", "其他行政區有相符的保護編號");
+        })
+        .catch(() => {
+          goldIndex = null;
+        });
+    }
+  }
+  input.oninput = list;
+  list();
+}
+
 function info(r) {
   return {
     x: r[0],
     z: -r[1],
     kind: r[2],
     id: r[3],
+    gold: byTree.get(r[3]),
     district: D[r[4]],
     place: D[r[5]],
     name: D[r[6]] || "未分類",
@@ -187,7 +314,13 @@ function info(r) {
 }
 function grow(t, years = 0) {
   let valid = t.height > 0 && t.height <= 50,
-    h = (valid ? t.height : 5) + years * 0.28,
+    h =
+      (valid
+        ? t.height
+        : t.gold
+          ? clamp(6 + Math.sqrt(t.diam || 1) * 0.58, 6, 17)
+          : 5) +
+      years * 0.28,
     m = +s.date.slice(5, 7);
   let color = t.kind ? "#77ac57" : "#368c72",
     r = clamp(h * 0.31, 1, 7);
@@ -223,6 +356,15 @@ function refresh() {
       map.set(t.id, t);
   s.trees = Array.from(map.values(), (t) => grow(t, s.years));
   if (s.sel && s.sel.kind !== 2) s.sel = s.trees.find((t) => t.id === s.sel.id);
+  s.goldLocal = s.trees
+    .filter((t) => t.gold)
+    .map((t) => ({
+      ...t.gold,
+      h: Math.max(t.h, (t.cy ?? 0.72) * t.h + t.r * 0.84),
+    }));
+  for (const p of protectedRows)
+    if (!p.id && Math.abs(p.x - s.cx) < 525 && Math.abs(p.z - s.cz) < 525)
+      s.goldLocal.push({ ...p, h: 0 });
   v.vegetation();
 }
 function draw() {
@@ -767,7 +909,8 @@ async function select(t, fly = false) {
   let pit = t.kind === 2;
   panel(
     t.name,
-    "<small>" +
+    goldCard(t.gold, esc) +
+      "<small>" +
       esc([t.district, t.place, t.note].filter(Boolean).join(" · ")) +
       "</small>" +
       (pit ? "" : '<div id="portrait">讀取樹形圖例…</div>') +
@@ -795,7 +938,15 @@ async function select(t, fly = false) {
           "</button>"
         : "") +
       "</div>",
-    (pit ? "樹穴" : t.plan ? "模擬" : t.kind ? "公園樹" : "行道樹") +
+    (t.gold?.status === "new"
+      ? "受保護樹木"
+      : pit
+        ? "樹穴"
+        : t.plan
+          ? "模擬"
+          : t.kind
+            ? "公園樹"
+            : "行道樹") +
       "　" +
       t.id,
   );
@@ -1527,12 +1678,13 @@ on("fauna", wildIndex);
 function search(saved = false) {
   modal(
     saved ? "收藏圖鑑" : "探索臺北",
-    '<input id="query" placeholder="路名、公園、樹種或編號"><div class="tags"><button id="guide31">成樹圖鑑 · 480</button>' +
+    '<input id="query" placeholder="路名、公園、樹種或編號"><div class="tags"><button id="gold35">★ 受保護樹木</button><button id="guide31">成樹圖鑑 · 480</button>' +
       [zone.park, "仁愛路四段", "臺北101", "青年公園", "山櫻花"]
         .map((k, i) => '<button id="poi' + i + '">' + k + "</button>")
         .join("") +
       '</div><div id="results"></div>',
   );
+  on("gold35", () => goldList());
   on("guide31", () => library(modal, +s.date.slice(5, 7)));
   let wait;
   const box = $("results");
@@ -1842,7 +1994,7 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 3.4.0",
+    "森境臺北 3.5.0",
     '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇四項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。步行與街景可在原頁操作。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。街景精細範圍約 1.05 km 見方。點全區可看行政區總覽。區界由國土測繪中心提供，門牌來自臺北市民政局。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭按樹冠形狀、季節葉量估算，重疊處累積遮光，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );
@@ -1871,10 +2023,12 @@ on("macro", () => {
   v.inspect(t);
 });
 async function boot() {
-  [[D, rows], index] = await Promise.all([
+  [[D, rows], index, protectedRows] = await Promise.all([
     get(path + "trees.json"),
     get(path + "city/index.json"),
+    get(path + "protected.json"),
   ]);
+  registerGold();
   s.wild = true;
   s.sites = mammals.filter((a) => a.zone === zone.id);
   s.allSites = [];
@@ -1912,6 +2066,10 @@ async function boot() {
   if (query.has("example")) {
     mode(0);
     $("example").click();
+  }
+  if (query.has("protected")) {
+    const p = protectedRows.find((p) => p.a[0] === query.get("protected"));
+    if (p) await openGold(p, true);
   }
   if (query.has("tree")) {
     const r = rows.find((r) => r[3] === query.get("tree"));
@@ -2020,6 +2178,16 @@ async function lookup(keys) {
   const groups = new Map(),
     result = [];
   for (const id of keys) {
+    if (id.startsWith("TP-P-")) {
+      try {
+        const idx = await (goldIndex ??= get("zones/protected-index.json"));
+        const record = idx[id.slice(5)];
+        if (record?.[4] === id) result.push(record);
+      } catch {
+        goldIndex = null;
+      }
+      continue;
+    }
     const k = id.toUpperCase(),
       code = [...k].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 64, 0);
     if (!groups.has(code)) groups.set(code, []);

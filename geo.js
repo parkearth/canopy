@@ -48,6 +48,7 @@ export async function enter(d, p = home(d), opts = {}) {
     const base = "zones/" + d.id + "/";
     const urls = [
       "trees.json",
+      "protected.json",
       "city/index.json",
       "fauna.json",
       "lamps/index.json",
@@ -62,7 +63,9 @@ export async function enter(d, p = home(d), opts = {}) {
     }
     if (offline) {
       const [city, lamps] = await Promise.all(
-        ["city", "lamps"].map((k) => resource(k + "/index.json").then(r=>r.json())),
+        ["city", "lamps"].map((k) =>
+          resource(k + "/index.json").then((r) => r.json()),
+        ),
       );
       for (const [kind, keys, size] of [
         ["city", city, 1000],

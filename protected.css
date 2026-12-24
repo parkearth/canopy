@@ -1,0 +1,60 @@
+#panel .heritage {
+  background: linear-gradient(115deg, #fff9e9f5, #fbffffee);
+  border: 1px solid #c7ad6e;
+  border-radius: 18px;
+  color: #163f40;
+  padding: 12px 15px;
+  margin: 10px 0;
+  line-height: 1.55;
+  text-align: left;
+  box-shadow: inset 0 1px 2px white;
+}
+#panel .heritage strong {
+  display: block;
+  font-size: 16px;
+  color: #825007;
+  letter-spacing: 0.05em;
+}
+#panel .heritage small,
+#panel .heritage a {
+  display: block;
+  color: #365852;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#panel .heritage dl {
+  display: grid;
+  grid-template-columns: 7em 1fr;
+  font-size: 14px;
+  gap: 5px;
+  margin: 10px 0;
+}
+#panel .heritage dt {
+  color: #576861;
+}
+#panel .heritage dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+#panel .heritage dd:nth-of-type(2) {
+  font-style: italic;
+  font-family: Georgia, serif;
+}
+#gold35 {
+  color: #754707 !important;
+}
+#goldResults button {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  margin: 7px 0;
+  text-align: left;
+  white-space: normal;
+  height: auto;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#goldResults small {
+  display: block;
+}
