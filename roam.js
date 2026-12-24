@@ -1,3 +1,4 @@
+import { contacts } from "./contact.js";
 import * as T from "./vendor/three.module.min.js";
 import { geometry } from "./habitat.js";
 import { $, contains, clamp } from "./util.js";
@@ -64,9 +65,6 @@ export function roaming(s, actors, cam, target, start, restore) {
     ax = 0,
     ay = 0,
     timer,
-    near = [],
-    treeList,
-    anchor,
     prevSpeed = -1;
   let dest,
     checkAt = 0;
@@ -138,45 +136,77 @@ export function roaming(s, actors, cam, target, start, restore) {
   }
   function animate(next) {
     if (state === next) return;
-    if (state) acts[state].fadeOut(0.17);
-    acts[next].reset().fadeIn(0.17).play();
+    const prior = acts[state],
+      phase =
+        prior && state !== "Idle" ? prior.time / prior.getClip().duration : 0;
+    if (prior) prior.fadeOut(0.21);
+    acts[next].reset().fadeIn(0.21).play();
+    if (next !== "Idle")
+      acts[next].time = phase * acts[next].getClip().duration;
     state = next;
   }
-  function blocked(x, z, water = true) {
-    const { boxes, waters } = geometry(s);
-    return (
-      boxes.some(
-        (b) =>
-          x >= b.x1 &&
-          x <= b.x2 &&
-          z >= b.z1 &&
-          z <= b.z2 &&
-          contains(b.path, x, z),
-      ) ||
-      (water && waters.some((p) => contains(p, x, z))) ||
-      near.some((t) => (x - t.x) ** 2 + (z - t.z) ** 2 < (0.32 + t.w) ** 2)
-    );
-  }
-  function refresh(x, z) {
-    if (
-      treeList === s.trees &&
-      anchor &&
-      Math.hypot(x - anchor.x, z - anchor.z) < 10
-    )
-      return;
-    treeList = s.trees;
-    anchor = { x, z };
-    near = treeList.filter(
-      (t) => Math.abs(x - t.x) < 23 && Math.abs(z - t.z) < 23,
-    );
-  }
+  const { refresh, blocked, move, boom } = contacts(s);
+  let smoothYaw = 0,
+    smoothPitch = 0.23,
+    arm = 5,
+    yawRate = 0,
+    lean = 0,
+    lens = 55,
+    animSpeed = 0;
+  const groundShadow = document.createElement("canvas");
+  groundShadow.width = groundShadow.height = 96;
+  const ink = groundShadow.getContext("2d"),
+    gradient = ink.createRadialGradient(48, 48, 0, 48, 48, 48);
+  gradient.addColorStop(0, "#ffffff");
+  gradient.addColorStop(0.42, "#ffffff96");
+  gradient.addColorStop(1, "#ffffff00");
+  ink.fillStyle = gradient;
+  ink.fillRect(0, 0, 96, 96);
+  shade.material.map = new T.CanvasTexture(groundShadow);
+  shade.material.opacity = 0.65;
+  const cast = shade.clone();
+  cast.material = shade.material.clone();
+  cast.material.opacity = 0.34;
+  pivot.add(cast);
+  let sunShade = 0,
+    bodyMaterial,
+    localLux = 0,
+    goalLux = 0,
+    lightAt = 0,
+    checkedTiles;
+  const shadowDir = { value: new T.Vector2() };
+  const silhouette = new T.MeshBasicMaterial({
+    color: 0x13251e,
+    transparent: true,
+    opacity: 0.29,
+    depthWrite: true,
+    side: T.DoubleSide,
+    depthFunc: T.LessDepth,
+  });
+  silhouette.onBeforeCompile = (shader) => {
+    shader.uniforms.drop = shadowDir;
+    shader.vertexShader =
+      "uniform vec2 drop;\n" +
+      shader.vertexShader.replace(
+        "#include <project_vertex>",
+        `
+      vec4 pt=modelMatrix*vec4(transformed,1.);
+      pt.xz+=drop*max(pt.y,0.);
+      pt.y=.012;
+      vec4 mvPosition=viewMatrix*pt;
+      gl_Position=projectionMatrix*mvPosition;`,
+      );
+  };
+  let shadowBody;
+
   function spawn() {
     for (let r = 0; r <= 100; r += 1.5)
       for (let a = 0; a < 6.28; a += 0.35) {
         const x = target.x + r * Math.sin(a),
           z = target.z + r * Math.cos(a);
         refresh(x, z);
-        if (inside(zone, { x, z }) && !blocked(x, z)) return { x, z };
+        if (inside(zone, { x, z }) && !blocked(x, z, true, 1.05))
+          return { x, z };
       }
   }
   async function select(k) {
@@ -197,6 +227,11 @@ export function roaming(s, actors, cam, target, start, restore) {
           return;
         }
         yaw = start();
+        smoothYaw = yaw;
+        smoothPitch = 0.23;
+        arm = 5;
+        lean = animSpeed = yawRate = 0;
+        lens = 55;
         heading = yaw + Math.PI;
         pitch = 0.23;
         checkAt = 0;
@@ -212,6 +247,15 @@ export function roaming(s, actors, cam, target, start, restore) {
         document.body.classList.add("onFoot");
         last = 0;
       }
+      if (k === "deer" && blocked(s.player.x, s.player.z, true, 1.03)) {
+        const free = spawn();
+        if (!free) {
+          dispose(gltf.scene);
+          $("msg36").textContent = "白鹿需要較寬的空間，請移至空曠處";
+          return;
+        }
+        Object.assign(s.player, free);
+      }
       mix?.stopAllAction();
       dispose(obj);
       hero = k;
@@ -225,12 +269,23 @@ export function roaming(s, actors, cam, target, start, restore) {
       });
       shade.scale.set(1, k === "deer" ? 2 : 0.8, 1);
       pivot.add(obj);
+      if (shadowBody) shadowBody.removeFromParent();
+      const skin = obj.getObjectByProperty("isSkinnedMesh", true);
+      if (skin) {
+        bodyMaterial = skin.material;
+        shadowBody = new T.SkinnedMesh(skin.geometry, silhouette);
+        shadowBody.bind(skin.skeleton, skin.bindMatrix);
+        shadowBody.frustumCulled = false;
+        shadowBody.rotation.y = obj.rotation.y;
+        pivot.add(shadowBody);
+      }
       mix = new T.AnimationMixer(obj);
       acts = {};
       state = "";
       for (const clip of gltf.animations)
         if (["Idle", "Walk", "Run"].includes(clip.name))
           acts[clip.name] = mix.clipAction(clip);
+      checkedTiles = null;
       animate("Idle");
       mix.update(0.18);
       s.player.changed = true;
@@ -252,6 +307,9 @@ export function roaming(s, actors, cam, target, start, restore) {
     pivot.removeFromParent();
     fill.removeFromParent();
     mix.stopAllAction();
+    shadowBody?.removeFromParent();
+    shadowBody = null;
+    bodyMaterial = null;
     dispose(obj);
     obj = mix = null;
     acts = {};
@@ -333,52 +391,120 @@ export function roaming(s, actors, cam, target, start, restore) {
     last = time;
     if (picker.open || document.hidden) return false;
     const turn = key("ArrowLeft") - key("ArrowRight");
-    yaw += turn * dt * 2;
+    yawRate += (turn * 2.15 - yawRate) * (1 - Math.exp(-dt * 12));
+    yaw += yawRate * dt;
+    const delta = wrap(yaw - smoothYaw);
+    smoothYaw += delta * (1 - Math.exp(-dt * 21));
+    smoothPitch += (pitch - smoothPitch) * (1 - Math.exp(-dt * 20));
     const f = ay + key("KeyW", "ArrowUp") - key("KeyS", "ArrowDown"),
       r = ax + key("KeyD") - key("KeyA");
     const run = sprint || key("ShiftLeft", "ShiftRight"),
       speed =
         (run ? (hero === "deer" ? 8 : 5.6) : 1.65) /
         Math.max(1, Math.hypot(f, r));
-    const sin = Math.sin(yaw),
-      cos = Math.cos(yaw),
-      alpha = 1 - Math.exp(-dt * (r || f ? 13 : 34));
+    const sin = Math.sin(smoothYaw),
+      cos = Math.cos(smoothYaw),
+      alpha = 1 - Math.exp(-dt * (r || f ? (run ? 7.6 : 11) : 17));
     vx += ((r * cos - f * sin) * speed - vx) * alpha;
     vz += ((-r * sin - f * cos) * speed - vz) * alpha;
     if (Math.hypot(vx, vz) < 0.07) vx = vz = 0;
     const prevX = p.x,
       prevZ = p.z;
     refresh(p.x, p.z);
-    const steps = Math.ceil((Math.hypot(vx, vz) * dt) / 0.22);
-    for (let i = 0; i < steps; i++) {
-      const x = p.x + (vx * dt) / steps,
-        z = p.z + (vz * dt) / steps;
-      if (
-        !inside(zone, { x, z }) ||
-        Math.max(Math.abs(x - s.cx), Math.abs(z - s.cz)) > 440
-      ) {
-        if (!p.boundary) tip("已到邊界，請回地圖切換街區");
-        p.boundary = true;
-        break;
+    if (checkedTiles !== s.bld) {
+      checkedTiles = s.bld;
+      if (blocked(p.x, p.z, true, hero === "deer" ? 1.01 : 0.43)) {
+        const free = spawn();
+        if (free) {
+          Object.assign(p, free);
+          p.changed = true;
+          vx = vz = 0;
+        } else {
+          leave();
+          return false;
+        }
       }
+    }
+    const x = p.x + vx * dt,
+      z = p.z + vz * dt;
+    if (
+      !inside(zone, { x, z }) ||
+      Math.max(Math.abs(x - s.cx), Math.abs(z - s.cz)) > 440
+    ) {
+      if (!p.boundary) tip("已到邊界，請回地圖切換街區");
+      p.boundary = true;
+    } else {
       p.boundary = false;
-      if (!blocked(x, p.z)) p.x = x;
-      if (!blocked(p.x, z)) p.z = z;
+      move(p, vx * dt, vz * dt, hero === "deer" ? 1.01 : 0.43);
     }
     p.speed = Math.hypot(p.x - prevX, p.z - prevZ) / Math.max(dt, 0.001);
-    if (p.speed > 0.12)
-      heading +=
-        wrap(Math.atan2(p.x - prevX, p.z - prevZ) - heading) *
-        (1 - Math.exp(-16 * dt));
-    animate(p.speed < 0.12 ? "Idle" : p.speed > 2.5 ? "Run" : "Walk");
-    acts[state].timeScale =
+    const turnBy =
+      p.speed > 0.1 ? wrap(Math.atan2(p.x - prevX, p.z - prevZ) - heading) : 0;
+    heading += clamp(turnBy * (1 - Math.exp(-13 * dt)), -9 * dt, 9 * dt);
+    lean +=
+      (clamp(turnBy, -0.65, 0.65) * Math.min(p.speed / 5, 1) * 0.13 - lean) *
+      (1 - Math.exp(-9 * dt));
+    animSpeed += (p.speed - animSpeed) * (1 - Math.exp(-dt * 16));
+    animate(
+      animSpeed < (state === "Idle" ? 0.16 : 0.08)
+        ? "Idle"
+        : animSpeed > (state === "Run" ? 1.98 : 2.65)
+          ? "Run"
+          : "Walk",
+    );
+    const cadence =
       state === "Idle"
         ? 1
         : clamp(
-            p.speed / (state === "Run" ? (hero === "deer" ? 6.2 : 4.3) : 1.5),
-            0.5,
-            1.5,
+            animSpeed /
+              (state === "Run" ? (hero === "deer" ? 6.65 : 4.45) : 1.52),
+            0.4,
+            1.42,
           );
+    acts[state].timeScale +=
+      (cadence - acts[state].timeScale) * (1 - Math.exp(-12 * dt));
+    obj.rotation.z = hero === "deer" ? lean : -lean;
+    const sun = s.sun,
+      alt = Math.max(0.16, sun.y),
+      reachSun = Math.min(4, (1.5 * Math.hypot(sun.x, sun.z)) / alt);
+    const cover = s.sample?.(p.x, p.z) || 0;
+    sunShade += (cover - sunShade) * (1 - Math.exp(-dt * 6));
+    if (time >= lightAt) {
+      lightAt = time + 130;
+      goalLux = 0;
+      if (s.lights && sun.y < 0.05)
+        for (const lamp of s.lamps) {
+          const dx = lamp.x - p.x,
+            dz = lamp.z - p.z,
+            d = dx * dx + dz * dz;
+          if (d < 500)
+            goalLux += lamp.power / (1 + d / (lamp.h * lamp.h * 0.63));
+        }
+      goalLux = Math.min(1.45, goalLux);
+    }
+    localLux += (goalLux - localLux) * (1 - Math.exp(-dt * 7));
+    fill.color.setRGB(1, 0.92 - 0.23 * localLux, 0.79 - 0.34 * localLux);
+    fill.intensity =
+      (sun.y > 0 ? 0.84 - 0.36 * sunShade : 0.32) + localLux * 1.45;
+    if (bodyMaterial) bodyMaterial.color.setScalar(1 - sunShade * 0.38);
+    if (shadowBody) {
+      shadowBody.visible = sun.y > 0.015;
+      shadowDir.value.set(
+        -sun.x / Math.max(0.29, sun.y),
+        -sun.z / Math.max(0.29, sun.y),
+      );
+      silhouette.opacity = 0.34 * (1 - 0.8 * s.cloud) * (1 - 0.8 * sunShade);
+    }
+    cast.visible = sun.y > 0;
+    cast.material.opacity = 0.13 * (1 - 0.75 * s.cloud);
+    cast.rotation.order = "YXZ";
+    cast.rotation.y = Math.atan2(-sun.x, -sun.z) - heading;
+    cast.position.set(
+      0.45 * reachSun * Math.sin(cast.rotation.y),
+      0.036,
+      0.45 * reachSun * Math.cos(cast.rotation.y),
+    );
+    cast.scale.set(0.8, 1 + reachSun, 1);
     mix.update(dt);
     pivot.position.set(p.x, 0.025, p.z);
     pivot.rotation.y = heading;
@@ -404,25 +530,40 @@ export function roaming(s, actors, cam, target, start, restore) {
           "rotate(" + (yaw - Math.atan2(p.x - dest.x, p.z - dest.z)) + "rad)";
       }
     }
-    const changed = p.changed || turn || p.speed > 0;
+    const desired = hero === "deer" ? 5.8 : 4.9;
+    const clearance = boom(p.x, p.z, sin, cos, desired);
+    const prior = arm;
+    arm = Math.min(
+      clearance,
+      arm + (clearance - arm) * (1 - Math.exp(-dt * 4.5)),
+    );
+    const fov = 55 + Math.min(1, p.speed / 5.5) * 4 + Math.max(0, 3 - arm) * 4;
+    const changed =
+      p.changed ||
+      p.speed > 0 ||
+      Math.abs(delta) > 0.0003 ||
+      Math.abs(smoothPitch - pitch) > 0.0003 ||
+      Math.abs(arm - prior) > 0.0004 ||
+      Math.abs(lens - fov) > 0.025;
     p.changed = false;
     if (changed) {
-      const reach = hero === "deer" ? 5.8 : 4.9;
-      let d = reach;
-      for (let k = 0.5; k < reach; k += 0.25)
-        if (blocked(p.x + k * sin, p.z + k * cos, false)) {
-          d = Math.max(0.7, k - 0.3);
-          break;
-        }
-      const eye = hero === "deer" ? 1.42 : 1.25;
+      lens += (fov - lens) * (1 - Math.exp(-dt * 6));
+      cam.fov = lens;
+      cam.updateProjectionMatrix();
+      const eye = hero === "deer" ? 1.39 : 1.19;
+      const lift = Math.min(1, Math.max(0, (3.6 - arm) / 3.2));
       cam.position.set(
-        p.x + d * sin,
-        eye + d * Math.tan(pitch) + (reach - d) * 0.37,
-        p.z + d * cos,
+        p.x + arm * sin,
+        eye + arm * Math.tan(smoothPitch) + lift * 3.55,
+        p.z + arm * cos,
       );
-      target.set(p.x, eye, p.z);
+      target.set(p.x, eye - lift * 0.4, p.z);
       cam.lookAt(target);
     }
-    return { changed, yaw, moving: p.speed > 0.05 };
+    return {
+      changed,
+      yaw: smoothYaw,
+      moving: p.speed > 0.05 || Math.abs(delta) > 0.008,
+    };
   };
 }

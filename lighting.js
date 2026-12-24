@@ -210,6 +210,10 @@ export function material(shader, uniforms, kind) {
     `uniform sampler2D uLamp;uniform float uNight,uWet; uniform vec2 uOrigin;
  varying vec3 worldPoint;
 uniform float uDusk;
+uniform vec4 uEye;
+uniform vec3 uSunDir;
+uniform vec2 uAnchor;
+uniform sampler2D uPatch;
 float noise21(vec2 p){
  vec3 h=fract(p.xyx*vec3(.1031,.11369,.13787));
  h+=dot(h,h.yzx+19.19);
@@ -225,13 +229,48 @@ float band(float v,float center,float width,float aa){return 1.-smoothstep(width
     shader.fragmentShader.replace(
       "#include <opaque_fragment>",
       `
+ float near37=uEye.w*(1.-smoothstep(14.,32.,distance(cameraPosition,worldPoint)));
+ ${
+   ["leaf", "trunk", "spray", "building"].includes(kind)
+     ? `
+ if(near37>.01){
+  vec3 ray37=uEye.xyz-cameraPosition;
+  float t37=dot(worldPoint-cameraPosition,ray37)/max(.01,dot(ray37,ray37));
+  if(t37>0.&&t37<1.02){
+   float dist37=length(worldPoint-(cameraPosition+ray37*t37));
+   float hole37=smoothstep(.62,1.26,dist37);
+   if(hole37<.001||hole37<noise21(floor(gl_FragCoord.xy)))discard;
+  }
+ }`
+     : ""
+ }
  vec2 lUV=(worldPoint.xz-uOrigin)/1050.+.5;
  vec3 pool=texture2D(uLamp,vec2(lUV.x,1.-lUV.y)).rgb;
  float lampStrength=uNight*exp(-max(0.,worldPoint.y-4.)*.19);
  outgoingLight+=pool*lampStrength*(.14+diffuseColor.rgb*1.25)*${kind === "ground" ? "1.4" : ".84"};
  ${
    kind === "ground"
-     ? `float grit=noise21(floor(worldPoint.xz*24.));outgoingLight*=.89+.14*grit+.1*stone(worldPoint.xz*1.5);
+     ? `float grit=noise21(floor(worldPoint.xz*24.));
+ if(near37>0.){
+  vec2 coord37=(worldPoint.xz-uAnchor)/64.;
+  float fade37=1.-smoothstep(.35,.49,max(abs(coord37.x-.5),abs(coord37.y-.5)));
+  vec3 mat37=texture2D(uPatch,vec2(coord37.x,1.-coord37.y)).rgb;
+  vec2 uv37=worldPoint.xz;
+  float lawn=smoothstep(.035,.1,mat37.g-mat37.r)*(1.-step(mat37.g,mat37.b));
+  float patch37=stone(uv37*.75)*.38+stone(uv37*5.)*.42+stone(uv37*18.)*.2;
+  float paving37=smoothstep(.028,.05,mat37.r-mat37.g)*step(.52,mat37.r);
+  vec2 tile37=uv37*vec2(1.65,3.3);tile37.x+=floor(tile37.y)*.5;
+  vec2 seam37=abs(fract(tile37)-.5);
+  float joint37=smoothstep(.46,.5,max(seam37.x,seam37.y));
+  vec3 pigment37=pow(mat37,vec3(2.15))*(.79+.42*patch37);
+  pigment37*=mix(1.,.58+patch37*.77+grit*.17,lawn);
+  pigment37*=1.-paving37*joint37*.34;
+  float dryLeaf37=smoothstep(.84,.94,stone(uv37*vec2(7.,14.)))*smoothstep(.4,.7,stone(uv37*.92));
+  pigment37=mix(pigment37,vec3(.49,.241,.054),dryLeaf37*lawn);
+  vec3 lux37=outgoingLight/max(diffuseColor.rgb,vec3(.06));
+  vec3 shaded37=pigment37*clamp(lux37,vec3(.04),vec3(2.)) + pool*lampStrength*.31;
+  outgoingLight=mix(outgoingLight,shaded37,near37*fade37*.91);
+ }outgoingLight*=.89+.14*grit+.1*stone(worldPoint.xz*1.5);
  vec2 off=normalize((cameraPosition-worldPoint).xz+vec2(1.e-5))*vec2(.008,-.008);
  vec2 uvR=vec2(lUV.x,1.-lUV.y);
  vec3 smear=texture2D(uLamp,uvR-off).rgb+texture2D(uLamp,uvR-2.*off).rgb;
@@ -288,6 +327,21 @@ float band(float v,float center,float width,float aa){return 1.-smoothstep(width
  base*=1.-.20*band(cell.y,.05,.018,aa.y)*detail;
  float sill=band(cell.y,y0-.034,.013,aa.y)*step(x0-.04,edge.x);
  base*=1.+.21*sill-.32*band(cell.y,y0-.062,.017,aa.y);
+ if(near37>0.){
+  vec2 wall37=uv*vec2(2.5,5.);
+  vec2 seam=abs(fract(wall37)-.5);
+  float grout=smoothstep(.463,.499,max(seam.x,seam.y));
+  float tileTone=noise21(floor(wall37));
+  float weathering=stone(uv*vec2(2.2,.32))*.12+stone(uv*12.)*.07;
+  base*=mix(1.,.79+tileTone*.16+weathering-grout*.19,near37);
+  base*=1.-.34*near37*exp(-worldPoint.y*1.75);
+  float sill=band(cell.y,y0-.034,.009,aa.y)*step(x0-.04,edge.x);
+  base+=vec3(.125,.12,.096)*sill*near37*(1.-uDusk);
+  base*=1.-.33*band(cell.y,y0-.055,.013,aa.y)*near37;
+  float frameEdge=band(cell.x,.509,.002,aa.x)+band(cell.y,.703,.002,aa.y);
+  paneColor+=near37*vec3(.105,.128,.14)*(frameEdge+.26*stone(interior*vec2(4.,24.)))*(1.-uDusk);
+  paneColor*=1.-.32*near37*exp(-abs(cell.y-1.+y0)*18.);
+ }
  vec3 metal=mix(base*.22,vec3(.13,.15,.16)*(1.-uDusk*.8),.35);
  vec3 windowColor=mix(metal,paneColor,glass*(1.-frame));
  outgoingLight=mix(base,mix(base,windowColor,inset),detail);
@@ -312,6 +366,11 @@ float band(float v,float center,float width,float aa){return 1.-smoothstep(width
      ? `
  vec2 grainUV=vec2((worldPoint.x+.67*worldPoint.z)*15.,worldPoint.y*1.3);
  grainUV.x+=stone(grainUV*.5)*.9;
+ float fissure=stone(grainUV*vec2(3.5,1.4));
+ outgoingLight*=1.-uEye.w*.34*(1.-near37);
+ float moss37=smoothstep(.49,.72,stone(worldPoint.xz*6.+worldPoint.y*1.3))*exp(-worldPoint.y*.75);
+ outgoingLight*=mix(1.,.71+.57*fissure,near37);
+ outgoingLight=mix(outgoingLight,outgoingLight*vec3(.63,1.22,.46),moss37*near37);
  float furrow=abs(stone(grainUV)-.5);
  outgoingLight*=.54+.72*smoothstep(.0,.14,furrow)+.32*stone(grainUV*3.8);
  outgoingLight+=vec3(.032,.04,.014)*smoothstep(.58,.78,stone(worldPoint.xz*8.+worldPoint.y*.32))*(1.-uDusk);`
@@ -320,6 +379,8 @@ float band(float v,float center,float width,float aa){return 1.-smoothstep(width
  ${
    kind === "spray"
      ? `
+ float translucency37=pow(max(0.,dot(normalize(worldPoint-cameraPosition),uSunDir)),3.);
+ outgoingLight+=diffuseColor.rgb*vec3(1.12,1.,.46)*translucency37*.75*near37*(1.-uDusk);
  outgoingLight+=diffuseColor.rgb*(.055+.17*(1.-uDusk))*(1.-abs(normal.z));
  outgoingLight*=.83+.32*noise21(floor(worldPoint.xz*3.+worldPoint.y));
  `

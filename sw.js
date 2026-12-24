@@ -1,5 +1,5 @@
 const prefix = "canopy2-" + self.registration.scope + "-",
-  version = prefix + "360";
+  version = prefix + "370";
 const files = [
   "./",
   "index.html",
@@ -12,6 +12,8 @@ const files = [
   "entry.js",
   "roam.css",
   "roam.js",
+  "contact.js",
+  "micro.js",
   "vendor/GLTFLoader.js",
   "vendor/BufferGeometryUtils.js",
   "entry.css",

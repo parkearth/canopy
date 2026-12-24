@@ -1,3 +1,4 @@
+import { micro } from "./micro.js";
 import { starLayer } from "./protected.js";
 import { roaming } from "./roam.js";
 import { botanical } from "./arbor.js";
@@ -51,6 +52,10 @@ export function view(s, ground, tap, moved) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let windFrame = 0;
   const uniforms = {
+    uEye: { value: new T.Vector4() },
+    uAnchor: { value: new T.Vector2() },
+    uPatch: { value: null },
+    uSunDir: { value: new T.Vector3() },
     uWind: { value: 0 },
     uPhase: { value: 0 },
     uLamp: { value: null },
@@ -102,6 +107,7 @@ export function view(s, ground, tap, moved) {
       new T.MeshLambertMaterial({ map: tex }),
     );
     patch(plane.material, "ground");
+    plane.receiveShadow = true;
     plane.rotation.x = -Math.PI / 2;
     light = new T.DirectionalLight(0xffe4b5, 2);
     ambient = new T.HemisphereLight(0xe3ffff, 0x91aaa0, 1.65);
@@ -528,12 +534,13 @@ export function view(s, ground, tap, moved) {
     dirty = true;
   }
   function closeDetail() {
-    const desired = !s.player && len < 64 && !flight && !dragging;
+    const desired = len < 64 && !flight && !dragging;
     if (!desired && (!fine || (!s.player && len < 74))) return;
     if (
       desired &&
       fineAnchor &&
-      Math.hypot(fineAnchor.x - target.x, fineAnchor.z - target.z) < 5
+      Math.hypot(fineAnchor.x - target.x, fineAnchor.z - target.z) <
+        (s.player ? 6 : 5)
     )
       return;
     clear(fine);
@@ -576,7 +583,13 @@ export function view(s, ground, tap, moved) {
       const close = medium
         .filter((t) => metric(t) < 42 && !between.has(t))
         .sort((a, b) => metric(a) - metric(b))
-        .slice(0, mobile ? 6 : 12);
+        .slice(0, s.player ? (mobile ? 7 : 13) : mobile ? 6 : 12);
+      const mid = s.player
+        ? medium
+            .filter((t) => !close.includes(t) && metric(t) < 34)
+            .sort((a, b) => metric(a) - metric(b))
+            .slice(0, mobile ? 12 : 22)
+        : [];
       const zero = new T.Matrix4().makeScale(0, 0, 0);
       function hide(mesh, i) {
         let m = new T.Matrix4();
@@ -585,7 +598,7 @@ export function view(s, ground, tap, moved) {
         mesh.setMatrixAt(i, zero);
         mesh.instanceMatrix.needsUpdate = true;
       }
-      for (let t of [...close, ...between]) {
+      for (let t of [...close, ...mid, ...between]) {
         let i = medium.indexOf(t),
           j = tipsList.indexOf(t);
         hide(trees.children[0], i);
@@ -594,7 +607,7 @@ export function view(s, ground, tap, moved) {
           for (let k = 0; k < 9; k++) hide(trees.children[3], j * 9 + k);
       }
       fine = new T.Group();
-      const others = close.filter((t) => !t.p);
+      const others = close.filter((t) => !t.p).concat(mid);
       if (others.length) fine.add(grove(others, patch));
       fine.add(
         botanical(
@@ -618,6 +631,7 @@ export function view(s, ground, tap, moved) {
         Math.max(u.y, 0.001) * 1230,
         s.cz + u.z * 1230,
       );
+      shadowAnchor = s.player ? null : shadowAnchor;
       if (previousRevision !== s.shadowRevision) {
         renderer.shadowMap.needsUpdate = u.y > 0;
         previousRevision = s.shadowRevision;
@@ -672,6 +686,44 @@ export function view(s, ground, tap, moved) {
   const wildlifeLayout = wildlife(s, (a) => s.visit(a), actors);
   let savedPose,
     loadingGround = false;
+  const localSurface = gl && micro(s, mobile, uniforms, scene);
+  let shadowAnchor,
+    frameAvg = 22,
+    lastTick = 0,
+    budget = mobile ? 1.32 : 1.6,
+    adjustAt = 0;
+  function footLight() {
+    const on = !!s.player;
+    uniforms.uEye.value.set(target.x, target.y, target.z, on ? 1 : 0);
+    localSurface(target.x, target.z);
+    const u = s.sun;
+    if (!u) return;
+    uniforms.uSunDir.value.set(u.x, u.y, u.z).normalize();
+    if (!on && !shadowAnchor) return;
+    if (
+      on &&
+      shadowAnchor &&
+      Math.hypot(target.x - shadowAnchor.x, target.z - shadowAnchor.z) < 9 &&
+      shadowAnchor.u === u
+    )
+      return;
+    const r = on ? 39 : 365,
+      x = on ? Math.round(target.x) : s.cx,
+      z = on ? Math.round(target.z) : s.cz;
+    Object.assign(light.shadow.camera, {
+      left: -r,
+      right: r,
+      top: r,
+      bottom: -r,
+    });
+    light.shadow.camera.updateProjectionMatrix();
+    light.shadow.normalBias = on ? 0.046 : 0.23;
+    light.shadow.bias = on ? -0.000024 : -0.00021;
+    light.target.position.set(x, 0, z);
+    light.position.set(x + u.x * 1230, u.y * 1230, z + u.z * 1230);
+    shadowAnchor = on ? { x, z, u } : null;
+    renderer.shadowMap.needsUpdate = u.y > 0;
+  }
   const step = roaming(
     s,
     actors,
@@ -685,6 +737,8 @@ export function view(s, ground, tap, moved) {
       closeTarget = null;
       controls.enabled = false;
       cam.fov = 55;
+      cam.near = 0.07;
+      cam.far = 620;
       cam.updateProjectionMatrix();
       len = 5;
       dirty = true;
@@ -692,6 +746,8 @@ export function view(s, ground, tap, moved) {
     },
     (a) => {
       cam.fov = 44;
+      cam.near = 0.18;
+      cam.far = 3500;
       cam.updateProjectionMatrix();
       controls.enabled = true;
       position(target.x, target.z, savedPose.d, a, savedPose.tilt, 0);
@@ -767,11 +823,26 @@ export function view(s, ground, tap, moved) {
       else cam.clearViewOffset();
       scene.fog.density =
         (0.16 + 0.06 * s.cloud + 0.18 * s.wet) / Math.max(260, len);
+      if (s.player)
+        scene.fog.density = 0.0042 + 0.002 * s.cloud + 0.003 * s.wet;
       const moving = dragging || Boolean(flight) || !!foot?.moving;
       if (moving && previousFrame && time - previousFrame > 45) moveQuality = 1;
       previousFrame = moving ? time : 0;
+      footLight();
+      if (s.player && moving && lastTick && time - lastTick < 200) {
+        frameAvg = 0.91 * frameAvg + 0.09 * (time - lastTick);
+        if (time > adjustAt) {
+          budget = clamp(
+            budget + (frameAvg > 31 ? -0.14 : frameAvg < 20 ? 0.08 : 0),
+            mobile ? 0.94 : 1.15,
+            mobile ? 1.4 : 1.8,
+          );
+          adjustAt = time + 1500;
+        }
+      }
+      lastTick = moving ? time : 0;
       const ratio = s.player
-        ? Math.min(devicePixelRatio, mobile ? 1.18 : 1.45)
+        ? Math.min(devicePixelRatio, budget)
         : moving
           ? Math.min(moveQuality, devicePixelRatio)
           : resting;
