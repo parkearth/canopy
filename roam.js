@@ -23,7 +23,7 @@ export function roaming(s, actors, cam, target, start, restore) {
   hud.hidden = true;
   hud.innerHTML = `<div id="look36"></div><div class="rbar"><button id="who36"><img alt=""><b></b><span>⌄</span></button><button id="quit36">↗　回地圖</button></div>
  <button id="trail36" hidden title="朝向最近的動物調查點"><i>↑</i><span></span></button><div id="tip36" role="status"></div>
- <div id="pad36" aria-label="移動搖桿"><i></i><b></b></div>
+ <div id="pad36" aria-label="移動搖桿"><i aria-hidden="true"></i><span class="bezel39" aria-hidden="true"></span><em aria-hidden="true"></em><b aria-hidden="true"></b></div>
  <button id="dash36" aria-pressed="false"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><circle cx="22" cy="5" r="2.5"/><path d="m6 13 6-5 7 3 4 5 6-2 M18 11l-5 8 8 4-1 6 M13 19l-5 6H2"/></svg><span>快跑</span></button>
  <button id="center36" aria-label="鏡頭回正">◎</button><output id="vel36"></output>`;
   document.body.append(hud);
@@ -48,7 +48,13 @@ export function roaming(s, actors, cam, target, start, restore) {
     knob = $("pad36").querySelector("b"),
     pad = $("pad36"),
     look = $("look36");
-  let placeFeet,
+  let stalled = 0;
+  let slopeSpeed = 1,
+    effort = 0,
+    pitchSlope = 0,
+    eyeVelocity = 0,
+    follow = 0,
+    placeFeet,
     eyeY,
     hill = 0;
   const level = { value: 0 };
@@ -106,6 +112,7 @@ export function roaming(s, actors, cam, target, start, restore) {
     stick = drag = null;
     vx = vz = ax = ay = 0;
     knob.style.transform = "";
+    pad.classList.remove("tracking");
   }
   function choose() {
     reset();
@@ -259,6 +266,8 @@ export function roaming(s, actors, cam, target, start, restore) {
         document.body.classList.add("onFoot");
         last = 0;
         hill = 0;
+        slopeSpeed = 1;
+        effort = pitchSlope = eyeVelocity = follow = 0;
       }
       if (k === "deer" && blocked(s.player.x, s.player.z, true, 1.03)) {
         const free = spawn();
@@ -348,64 +357,121 @@ export function roaming(s, actors, cam, target, start, restore) {
     pitch = 0.23;
     s.player.changed = true;
   };
+  // Each finger owns one control. A tap with the camera finger must not stop the joystick.
+  let rect,
+    lastStick = -Infinity;
+  function releasePad(cancel = false) {
+    stick = null;
+    ax = ay = 0;
+    pad.classList.remove("tracking");
+    knob.style.transform = "";
+    if (cancel) {
+      vx = vz = 0;
+      if (s.player) {
+        s.player.speed = 0;
+        s.player.changed = true;
+      }
+    }
+  }
   function steer(e) {
-    const r = pad.getBoundingClientRect(),
-      x = e.clientX - r.left - r.width / 2,
-      y = e.clientY - r.top - r.height / 2,
-      d = Math.max(1, Math.hypot(x, y)),
-      v = clamp((d - 5) / 39, 0, 1);
-    ax = (x * v) / d;
-    ay = (-y * v) / d;
-    knob.style.transform = "translate(" + ax * 40 + "px," + -ay * 40 + "px)";
+    const x = e.clientX - rect.left - rect.width / 2,
+      y = e.clientY - rect.top - rect.height / 2,
+      d = Math.max(1, Math.hypot(x, y));
+    const u = clamp((d - 5) / (rect.width * 0.265), 0, 1),
+      power = u * (0.67 + 0.33 * u);
+    ax = (x * power) / d;
+    ay = (-y * power) / d;
+    const range = rect.width * 0.252;
+    knob.style.transform =
+      "translate3d(" + ax * range + "px," + -ay * range + "px,0)";
+    if (d > 5) pad.style.setProperty("--bearing", Math.atan2(x, -y) + "rad");
+  }
+  function capture(el, id) {
+    try {
+      el.setPointerCapture(id);
+    } catch {}
   }
   pad.onpointerdown = (e) => {
-    if (stick != null) return;
+    if (!s.player || e.button !== 0) return;
+    if (
+      stick != null &&
+      stick !== e.pointerId &&
+      !e.isPrimary &&
+      pad.hasPointerCapture(stick)
+    )
+      return;
+    if (drag) drag.multi = true;
+    e.preventDefault();
     stick = e.pointerId;
-    pad.setPointerCapture(stick);
+    rect = pad.getBoundingClientRect();
+    pad.classList.add("tracking");
+    capture(pad, stick);
     steer(e);
   };
-  pad.onpointermove = (e) => {
-    if (e.pointerId === stick) steer(e);
-  };
-  pad.onlostpointercapture = (e) => {
-    if (stick === e.pointerId) {
-      stick = null;
-      ax = ay = 0;
-      knob.style.transform = "";
-    }
-  };
   look.onpointerdown = (e) => {
-    if (drag) return;
+    if (drag || !s.player) return;
     drag = {
-      sx: e.clientX,
-      sy: e.clientY,
       i: e.pointerId,
       x: e.clientX,
       y: e.clientY,
+      sx: e.clientX,
+      sy: e.clientY,
+      multi: stick != null,
     };
-    look.setPointerCapture(e.pointerId);
+    capture(look, e.pointerId);
   };
-  look.onpointermove = (e) => {
-    if (drag?.i !== e.pointerId || !s.player) return;
-    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 7)
+  addEventListener(
+    "pointermove",
+    (e) => {
+      if (!s.player) return;
+      if (e.pointerId === stick) {
+        if (e.pointerType === "mouse" && !e.buttons) return releasePad(true);
+        steer(e);
+        return;
+      }
+      if (drag?.i !== e.pointerId) return;
+      if (
+        !drag.moved &&
+        Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) <= 6
+      )
+        return;
       drag.moved = true;
-    yaw -= (e.clientX - drag.x) * 0.006;
-    pitch = clamp(pitch + (e.clientY - drag.y) * 0.004, -0.08, 0.83);
-    drag.x = e.clientX;
-    drag.y = e.clientY;
-    s.player.changed = true;
-  };
-  look.onpointerup = (e) => {
+      yaw -= (e.clientX - drag.x) * 0.006;
+      pitch = clamp(pitch + (e.clientY - drag.y) * 0.004, -0.08, 0.83);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      s.player.changed = true;
+    },
+    true,
+  );
+  function finish(e) {
+    if (stick === e.pointerId) {
+      lastStick = performance.now();
+      releasePad(e.type !== "pointerup");
+      return;
+    }
+    if (drag?.i !== e.pointerId) return;
+    const tap = drag;
+    drag = null;
     if (
-      drag?.i === e.pointerId &&
-      !drag.moved &&
-      Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8
+      s.player &&
+      e.type === "pointerup" &&
+      !tap.multi &&
+      !tap.moved &&
+      stick == null &&
+      !keys.size &&
+      performance.now() - lastStick > 140 &&
+      Math.hypot(e.clientX - tap.sx, e.clientY - tap.sy) < 8
     ) {
-      reset();
+      vx = vz = 0;
       s.pickGround(e.clientX, e.clientY);
     }
-  };
-  look.onlostpointercapture = () => (drag = null);
+  }
+  for (const k of ["pointerup", "pointercancel", "lostpointercapture"])
+    addEventListener(k, finish, true);
+  addEventListener("pagehide", reset);
+  addEventListener("orientationchange", reset);
+  pad.oncontextmenu = look.oncontextmenu = (e) => e.preventDefault();
   addEventListener("keydown", (e) => {
     if (!s.player || picker.open) return;
     if (!$("panel").hidden) {
@@ -475,8 +541,23 @@ export function roaming(s, actors, cam, target, start, restore) {
     const incline =
       s.ground.floor(p.x + vx / dirLength, p.z + vz / dirLength) -
       s.ground.floor(p.x, p.z);
-    const pace =
-      1 / (1 + Math.min(0.92, Math.abs(incline) * (incline > 0 ? 1.45 : 0.6)));
+    const stepInfo = s.ground.nearest(p.x, p.z);
+    const stair = stepInfo?.stairs === 1;
+    const gradeTarget = clamp(incline, -0.7, 0.7);
+    pitchSlope += (gradeTarget - pitchSlope) * (1 - Math.exp(-10 * dt));
+    const demand = clamp(
+      Math.abs(pitchSlope) * 1.55 + (stair ? 0.42 : 0),
+      0,
+      1,
+    );
+    effort += (demand - effort) * (1 - Math.exp(-dt * 10));
+    const allowed =
+      1 /
+      (1 +
+        Math.abs(pitchSlope) * (pitchSlope > 0 ? 1.23 : 0.82) +
+        effort * (run ? 0.48 : 0.08));
+    slopeSpeed += (allowed - slopeSpeed) * (1 - Math.exp(-9 * dt));
+    const pace = slopeSpeed;
     const x = p.x + vx * dt * pace,
       z = p.z + vz * dt * pace;
     if (
@@ -490,6 +571,14 @@ export function roaming(s, actors, cam, target, start, restore) {
       move(p, vx * dt * pace, vz * dt * pace, hero === "deer" ? 1.01 : 0.43);
     }
     p.speed = Math.hypot(p.x - prevX, p.z - prevZ) / Math.max(dt, 0.001);
+    if (Math.abs(f) + Math.abs(r) > 0.3 && p.speed < 0.045 && !p.boundary) {
+      stalled += dt;
+      if (stalled > 0.65) {
+        tip("前方受阻 · 左右推搖桿繞行");
+        stalled = -3;
+        vx = vz = 0;
+      }
+    } else stalled = 0;
     const turnBy =
       p.speed > 0.1 ? wrap(Math.atan2(p.x - prevX, p.z - prevZ) - heading) : 0;
     heading += clamp(turnBy * (1 - Math.exp(-13 * dt)), -9 * dt, 9 * dt);
@@ -508,7 +597,7 @@ export function roaming(s, actors, cam, target, start, restore) {
       state === "Idle"
         ? 1
         : clamp(
-            animSpeed /
+            (animSpeed * (1 + 0.28 * effort)) /
               (state === "Run" ? (hero === "deer" ? 6.65 : 4.45) : 1.52),
             0.4,
             1.42,
@@ -519,7 +608,10 @@ export function roaming(s, actors, cam, target, start, restore) {
     const sun = s.sun,
       alt = Math.max(0.16, sun.y),
       reachSun = Math.min(4, (1.5 * Math.hypot(sun.x, sun.z)) / alt);
-    const cover = s.sample?.(p.x, p.z) || 0;
+    const cover = Math.max(
+      s.sample?.(p.x, p.z) || 0,
+      Math.min(0.42, (s.grove?.length || 0) * 0.001),
+    );
     sunShade += (cover - sunShade) * (1 - Math.exp(-dt * 6));
     if (time >= lightAt) {
       lightAt = time + 130;
@@ -557,12 +649,32 @@ export function roaming(s, actors, cam, target, start, restore) {
       0.45 * reachSun * Math.cos(cast.rotation.y),
     );
     cast.scale.set(0.8, 1 + reachSun, 1);
-    if (hero !== "deer") mix.update(dt);
+    if (hero !== "deer") {
+      placeFeet.restore?.();
+      mix.update(dt);
+      obj.rotation.x = pitchSlope * 0.25 * clamp(animSpeed, 0, 1);
+    }
     const groundY = (level.value = s.ground.floor(p.x, p.z));
-    eyeY += (groundY - eyeY) * (1 - Math.exp(-dt * 14));
+    // Critically damped height follows the average tread profile. Feet retain the discrete surface.
+    const fx = Math.sin(heading),
+      fz = Math.cos(heading),
+      span = 0.27 + 0.18 * effort;
+    const smoothFloor =
+      0.36 * groundY +
+      0.32 *
+        (s.ground.floor(p.x + fx * span, p.z + fz * span) +
+          s.ground.floor(p.x - fx * span, p.z - fz * span));
+    const wanted = smoothFloor + pitchSlope * Math.min(0.42, p.speed * 0.14);
+    const omega = 11 + Math.min(6, p.speed * 1.2),
+      decay = Math.exp(-omega * dt),
+      diff = eyeY - wanted,
+      v0 = eyeVelocity + omega * diff;
+    eyeY = wanted + (diff + v0 * dt) * decay;
+    eyeVelocity = (eyeVelocity - omega * v0 * dt) * decay;
+    eyeY = clamp(eyeY, groundY - 0.41, groundY + 0.41);
     pivot.position.set(p.x, groundY, p.z);
     pivot.rotation.y = heading;
-    placeFeet(dt, animSpeed, p.speed * dt);
+    placeFeet(dt, animSpeed, p.speed * dt, effort, pitchSlope);
     const sp = Math.round(p.speed * 36);
     if (sp !== prevSpeed) {
       $("vel36").textContent = (sp / 10).toFixed(1) + " km/h";
@@ -585,7 +697,9 @@ export function roaming(s, actors, cam, target, start, restore) {
           "rotate(" + (yaw - Math.atan2(p.x - dest.x, p.z - dest.z)) + "rad)";
       }
     }
-    const desired = hero === "deer" ? 5.8 : 4.9;
+    const aim = clamp(p.speed * 0.11, 0, 0.54);
+    follow += (aim - follow) * (1 - Math.exp(-dt * 6));
+    const desired = (hero === "deer" ? 5.8 : 4.9) + follow * 0.48;
     const clearance = boom(p.x, p.z, sin, cos, desired);
     const prior = arm;
     arm = Math.min(
@@ -593,8 +707,9 @@ export function roaming(s, actors, cam, target, start, restore) {
       arm + (clearance - arm) * (1 - Math.exp(-dt * 4.5)),
     );
     const grade = clamp(
-      (s.ground.base(p.x - sin * 5, p.z - cos * 5) - s.ground.base(p.x, p.z)) /
-        5,
+      (s.ground.base(p.x - sin * 6, p.z - cos * 6) -
+        s.ground.base(p.x + sin * 2, p.z + cos * 2)) /
+        8,
       -0.4,
       0.48,
     );
@@ -603,7 +718,8 @@ export function roaming(s, actors, cam, target, start, restore) {
     const changed =
       p.changed ||
       Math.abs(grade - hill) > 0.001 ||
-      Math.abs(groundY - eyeY) > 0.002 ||
+      Math.abs(eyeVelocity) > 0.004 ||
+      Math.abs(aim - follow) > 0.002 ||
       p.speed > 0 ||
       Math.abs(delta) > 0.0003 ||
       Math.abs(smoothPitch - pitch) > 0.0003 ||
@@ -618,10 +734,14 @@ export function roaming(s, actors, cam, target, start, restore) {
       const lift = Math.min(1, Math.max(0, (3.6 - arm) / 3.2));
       cam.position.set(
         p.x + arm * sin,
-        eye + arm * Math.tan(smoothPitch - hill * 0.66) + lift * 3.55,
+        eye + arm * Math.tan(smoothPitch - hill * 0.61) + lift * 3.55,
         p.z + arm * cos,
       );
-      target.set(p.x, eye - lift * 0.4, p.z);
+      target.set(
+        p.x - sin * follow,
+        eye - lift * 0.4 + hill * follow,
+        p.z - cos * follow,
+      );
       for (let i = 1; i <= 6; i++) {
         const f = i / 6,
           limit =

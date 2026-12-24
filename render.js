@@ -366,6 +366,7 @@ export function view(s, ground, tap, moved) {
     patch(bld.material, "building");
     scene.add(bld);
   }
+  let distantWoods;
   function vegetation() {
     if (!gl) return;
     clear(fine);
@@ -373,6 +374,9 @@ export function view(s, ground, tap, moved) {
     saved = [];
     fineAnchor = null;
     clear(trees);
+    clear(distantWoods);
+    distantWoods = canopyView(s, patch);
+    if (distantWoods) scene.add(distantWoods);
     medium = s.trees.filter(
       (t) => Math.abs(t.x - s.cx) < 300 && Math.abs(t.z - s.cz) < 300,
     );
@@ -709,7 +713,9 @@ export function view(s, ground, tap, moved) {
   const actors = gl ? new T.Scene() : null;
   s.ground = gl && terrain(s, plane, scene);
   if (gl) patch(s.ground.paths.material, "steps38");
+  const updateWoods = gl && forest(s, scene, patch, mobile);
   s.switchSurface = () => {
+    updateWoods();
     s.ground.rebuild();
     buildings();
     vegetation();
@@ -763,6 +769,7 @@ export function view(s, ground, tap, moved) {
     }
     if (s.lights) for (const l of s.lamps) test(l, "lamp");
     for (const t of medium) test(t, "tree");
+    for (const t of s.grove || []) test(t, "woodland");
     hit?.();
   };
   const compose = gl ? stillPass(renderer, scene, cam, actors) : null;
@@ -773,7 +780,7 @@ export function view(s, ground, tap, moved) {
   let shadowAnchor,
     frameAvg = 22,
     lastTick = 0,
-    budget = mobile ? 1.32 : 1.6,
+    budget = mobile ? 1.17 : 1.6,
     adjustAt = 0;
   function footLight() {
     const on = !!s.player;
@@ -841,6 +848,7 @@ export function view(s, ground, tap, moved) {
     requestAnimationFrame(frame);
     if (s.over) return;
     if (flight) flight(time);
+    if (s.player) updateWoods();
     const foot = s.player && step(time);
     if (s.player) {
       if (foot?.changed) {
@@ -915,12 +923,12 @@ export function view(s, ground, tap, moved) {
       if (moving && previousFrame && time - previousFrame > 45) moveQuality = 1;
       previousFrame = moving ? time : 0;
       footLight();
-      if (s.player && moving && lastTick && time - lastTick < 200) {
-        frameAvg = 0.91 * frameAvg + 0.09 * (time - lastTick);
+      if (s.player && moving && lastTick && time - lastTick < 1000) {
+        frameAvg = 0.91 * frameAvg + 0.09 * Math.min(time - lastTick, 120);
         if (time > adjustAt) {
           budget = clamp(
             budget + (frameAvg > 31 ? -0.14 : frameAvg < 20 ? 0.08 : 0),
-            mobile ? 0.94 : 1.15,
+            mobile ? 0.86 : 1.15,
             mobile ? 1.4 : 1.8,
           );
           adjustAt = time + 1500;
@@ -1107,3 +1115,5 @@ export function view(s, ground, tap, moved) {
 }
 
 import { terrain } from "./relief.js";
+
+import { forest, canopyView } from "./sylvan.js";

@@ -3,7 +3,7 @@ from PIL import Image
 def xy(x,z):
  return (int((121.53+x/100900+180)/360*8192),int((1-math.asinh(math.tan(math.radians(25.03-z/110800)))/math.pi)*4096))
 tiles=set()
-for d in json.load(open('v380/zones/index.json')):
+for d in json.load(open('v390/zones/index.json')):
  l,t,r,b=d['bounds'];i,j=xy(l-750,t-750);m,n=xy(r+750,b+750)
  for a in range(i,m+1):
   for c in range(j,n+1):tiles.add((a,c))

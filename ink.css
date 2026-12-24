@@ -614,7 +614,7 @@ body.walk #overview a {
   margin-right: 7px;
   vertical-align: -4px;
 }
-.walk #panel button[data-visit] {
+.walk #panel .street391, .walk #panel button[data-visit] {
   background: #e6f5f4 !important;
   color: #075e62 !important;
 }

@@ -298,3 +298,195 @@ body.onFoot:has(#panel:not([hidden]))
 body.onFoot #panel :is(#focus, #allAnimal, #fold, #treeWild) {
   display: none !important;
 }
+/* Transparent titanium control deck */
+#roam #pad36,
+#roam #dash36,
+#roam #center36 {
+  --seam: conic-gradient(
+    from 28deg,
+    #eaffffff,
+    #637e8a90 9%,
+    #f4ffff 17%,
+    #98b5be99 22%,
+    #315160bd 30%,
+    #c8e4f4 39%,
+    white 44%,
+    #7c929aad 52%,
+    #ffffff 61%,
+    #6176827a 70%,
+    #e5fbff 78%,
+    #36536094 86%,
+    #fff 97%
+  );
+  background:
+    linear-gradient(142deg, #f7ffff6e, #a7cee618 30%, #112a3a51 62%, #abcde038),
+    radial-gradient(circle at 51% 47%, #091d344d, #2038456e);
+  border: 1px solid #f6ffffb0;
+  box-shadow:
+    inset 0 1px 2px #ffffffd4,
+    inset 0 -4px 6px #0618295c,
+    0 8px 21px #07192940,
+    0 1px 3px #08212d8c;
+  -webkit-backdrop-filter: blur(7px) saturate(1.22);
+  backdrop-filter: blur(7px) saturate(1.22);
+  -webkit-touch-callout: none;
+  isolation: isolate;
+}
+#pad36 > * {
+  position: absolute;
+  pointer-events: none;
+}
+#roam :is(#pad36, #dash36, #center36)::before,
+#pad36 b::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  padding: 3px;
+  background: var(--seam);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+#pad36 .bezel39 {
+  inset: 20px;
+  border-radius: 50%;
+  border: 1px solid #e7faff80;
+  box-shadow:
+    0 1px 1px #0a192867,
+    inset 0 4px 11px #0c25395c,
+    inset 0 -2px 4px #e5fcff73;
+  background: radial-gradient(
+    circle,
+    #cdeaff0d 44%,
+    #19293829 68%,
+    #f3ffff54 76%
+  );
+}
+#pad36 i {
+  inset: 8px;
+  background:
+    repeating-conic-gradient(from -1deg, #fff 0 2deg, transparent 2deg 90deg),
+    repeating-conic-gradient(
+      from -0.55deg,
+      #eafaffba 0 1.1deg,
+      transparent 1.1deg 7.5deg
+    );
+  mask: radial-gradient(
+    circle,
+    transparent 62%,
+    black 63%,
+    black 69%,
+    transparent 70%
+  );
+}
+#pad36 em {
+  inset: 5px;
+  border-radius: 50%;
+  transform: rotate(var(--bearing, 0rad));
+  filter: drop-shadow(0 1px 2px #102431);
+}
+#pad36 em::before {
+  position: absolute;
+  content: "";
+  left: 50%;
+  top: 1px;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 11px;
+  background: white;
+  clip-path: polygon(50% 0, 100% 100%, 50% 71%, 0 100%);
+}
+#pad36.tracking em::before {
+  background: #a6fff1;
+}
+#pad36.tracking em {
+  background: conic-gradient(
+    from -32deg,
+    transparent,
+    #8affebaa 29deg,
+    #c3fff9 32deg,
+    #8affebaa 35deg,
+    transparent 64deg
+  );
+  mask: radial-gradient(circle, transparent 53%, black 56%);
+}
+#pad36 b {
+  width: 60px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse 44% 19% at 44% 15%, #fff9, transparent),
+    radial-gradient(ellipse at 72% 87%, #e1fbffb5, transparent 33%),
+    linear-gradient(
+      147deg,
+      #c0deedda,
+      #7593ad8c 40%,
+      #28415ea6 58%,
+      #c0ebf8bd 92%
+    );
+  border: 1px solid #fbffffcd;
+  box-shadow:
+    0 6px 13px #081a2d7a,
+    0 2px 4px #091e3077,
+    inset 0 2px 5px #fff9,
+    inset 0 -2px 6px #25506c66;
+  transition: transform 0.19s cubic-bezier(0.2, 1.4, 0.46, 1);
+  will-change: transform;
+}
+#pad36 b::before {
+  padding: 2px;
+}
+#pad36 b::after {
+  content: "";
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  border: 1px solid #e9fbff9c;
+  box-shadow:
+    inset 0 1px 3px #102a4e85,
+    0 1px 1px #fff8;
+  background: radial-gradient(
+    circle,
+    #f8ffff 0 15%,
+    #a2e8fa55 23%,
+    transparent 55%
+  );
+}
+#pad36.tracking b {
+  transition: none;
+  box-shadow:
+    0 3px 14px #6fdaca73,
+    0 6px 9px #001d3d8c,
+    inset 0 1px 5px #fff;
+}
+#roam :is(#dash36, #center36) {
+  text-shadow: 0 1px 4px #12263e;
+  font-size: 14px;
+}
+#roam #center36 {
+  font-size: 24px;
+}
+#roam #dash36[aria-pressed="true"] {
+  background: linear-gradient(140deg, #eafffff0, #72e2d2a8, #165c6682);
+  color: white;
+  box-shadow:
+    0 0 16px #7fe4e373,
+    inset 0 2px 4px white;
+}
+#roam :is(#dash36, #center36):active {
+  transform: scale(0.94);
+}
+#tip36,
+#vel36 {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #pad36 b {
+    transition: none;
+  }
+}

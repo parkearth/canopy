@@ -171,6 +171,15 @@ export function street(s, uniforms) {
 }
 export function material(shader, uniforms, kind) {
   Object.assign(shader.uniforms, uniforms);
+  if (kind === "steps38") {
+    shader.vertexShader =
+      "varying vec2 tread;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n tread=uv;",
+      );
+    shader.fragmentShader = "varying vec2 tread;\n" + shader.fragmentShader;
+  }
   if (kind === "leaf" || kind === "spray") {
     const projection = T.ShaderChunk.project_vertex.replace(
       "mvPosition = modelViewMatrix",
@@ -395,7 +404,17 @@ float band(float v,float center,float width,float aa){return 1.-smoothstep(width
  float grit38=noise21(floor(stoneUV*92.));
  float grain38=stone(stoneUV*8.);
  float damp38=smoothstep(.47,.82,stone(stoneUV*1.55)*.7+grain38*.3);
- outgoingLight*=.80+.24*grit38+.2*grain38;
+ float rim=abs(2.*tread.x-1.);
+ float coarse=stone(stoneUV*2.3);
+ float grit2=stone(stoneUV*36.);
+ float moss=smoothstep(.89,1.25,rim+.50*(coarse-.25)+.17*grain38+.18*grit2);
+ float seam=abs(fract(tread.x*3.+.006*grain38)-.5);
+ float joint=smoothstep(.48,.50,seam)*.47+smoothstep(.87,1.,tread.y)*.23;
+ outgoingLight*=vec3(1.06,.98,.87)*(.59+.28*grit38+.37*grain38+.21*grit2-joint);
+ outgoingLight*=mix(vec3(1.),vec3(.24,.43,.11),moss);
+ outgoingLight*=1.-.42*smoothstep(.73,1.,rim);
+ float chips=smoothstep(.76,.92,grit2)*smoothstep(.48,.85,grain38);
+ outgoingLight*=mix(vec3(1.),vec3(.38,.31,.19),chips);
  outgoingLight*=mix(vec3(1.),vec3(.58,.66,.52),damp38);
  outgoingLight+=uWet*(pool*uNight+.03)*pow(max(0.,1.-abs(normal.z)),3.);
  `

@@ -3,7 +3,8 @@ import { contains } from "./util.js";
 
 // Local collision set, rebuilt only when travelling or replacing tiles.
 export function contacts(s) {
-  let anchor,
+  let wood,
+    anchor,
     world,
     trees,
     lamps,
@@ -13,12 +14,14 @@ export function contacts(s) {
   function refresh(x, z) {
     const g = geometry(s);
     if (
+      wood === s.grove &&
       world === g &&
       trees === s.trees &&
       lamps === s.lamps &&
       Math.hypot(x - anchor.x, z - anchor.z) < 9
     )
       return;
+    wood = s.grove;
     world = g;
     trees = s.trees;
     lamps = s.lamps;
@@ -71,6 +74,9 @@ export function contacts(s) {
           r: Math.max(t.w, Math.min(t.w, 0.082 * t.h) * w, 0.008 * t.h) + 0.05,
         });
       }
+    for (const t of wood || [])
+      if (Math.hypot(t.x - x, t.z - z) < range)
+        circles.push({ x: t.x, z: t.z, r: t.w + 0.04 });
     if (s.lights)
       for (const l of lamps || [])
         if (Math.hypot(l.x - x, l.z - z) < range)

@@ -13,6 +13,15 @@ export async function loadRelief(path) {
   const H = new Int16Array(buf);
   if (H.length !== w * h) throw Error("terrain");
   const at = (x, z) => H[clamp(z, 0, h - 1) * w + clamp(x, 0, w - 1)] * 0.1;
+  // Monotone Hermite slopes avoid extra peaks and pits between DEM samples.
+  const tangent = (l, r) => (l * r <= 0 ? 0 : (2 * l * r) / (l + r));
+  function cubic(p, a, b, q, t) {
+    const m = tangent(a - p, b - a),
+      n = tangent(b - a, q - b);
+    return (
+      a + t * (m + t * (3 * (b - a) - 2 * m - n + t * (2 * (a - b) + m + n)))
+    );
+  }
   function height(x, z) {
     const u = (x - x0) / 20,
       v = (z - z0) / 20,
@@ -20,10 +29,9 @@ export async function loadRelief(path) {
       j = Math.floor(v),
       a = u - i,
       b = v - j;
-    return (
-      (1 - b) * ((1 - a) * at(i, j) + a * at(i + 1, j)) +
-      b * ((1 - a) * at(i, j + 1) + a * at(i + 1, j + 1))
-    );
+    const row = (k) =>
+      cubic(at(i - 1, k), at(i, k), at(i + 1, k), at(i + 2, k), a);
+    return cubic(row(j - 1), row(j), row(j + 1), row(j + 2), b);
   }
   const cells = new Map();
   for (const [id, stairs, count, width, incline, pts] of ways) {
@@ -63,7 +71,7 @@ export async function loadRelief(path) {
         }
     }
   }
-  return { height, cells };
+  return { height, cells, x0, z0 };
 }
 export function terrain(s, plane, scene) {
   const flat = plane.geometry;
@@ -107,6 +115,7 @@ export function terrain(s, plane, scene) {
     plane.geometry = use ? mesh : flat;
     paths.visible = use;
     if (!use) {
+      buckets.clear();
       near = [];
       patch = [];
       last = anchor = null;
@@ -124,6 +133,9 @@ export function terrain(s, plane, scene) {
     mesh.computeVertexNormals();
     mesh.computeBoundingSphere();
   }
+  const buckets = new Map(),
+    none = [];
+  const key = (x, z) => Math.floor(x) * 65536 + Math.floor(z);
   function update(x, z) {
     rebuild();
     if (!last || Math.hypot(last.x - x, last.z - z) > 27) {
@@ -131,6 +143,7 @@ export function terrain(s, plane, scene) {
       anchor = null;
       patch = [];
       const found = new Set(),
+        uvs = [],
         points = [],
         colors = [];
       for (let i = Math.floor(x / 64) - 2; i <= Math.floor(x / 64) + 2; i++)
@@ -138,6 +151,7 @@ export function terrain(s, plane, scene) {
           for (const item of s.relief.cells.get(i + ":" + j) || [])
             found.add(item);
       const quad = (a, b, c, d, t) => {
+        uvs.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
         points.push(...a, ...b, ...c, ...a, ...c, ...d);
         for (let n = 0; n < 6; n++) colors.push(t, t * 0.98, t * 0.91);
       };
@@ -165,7 +179,9 @@ export function terrain(s, plane, scene) {
           let a = edge(l) + 0.032,
             b = edge(u) + 0.032;
           if (stairs) a = b = Math.max(a, b) + 0.022;
-          const t = stairs ? 0.43 + (i % 2) * 0.045 : 0.32;
+          const t = stairs
+            ? 0.28 + 0.093 * (0.5 + 0.5 * Math.sin(i * 239.56 + X))
+            : 0.26;
           quad(left(l, a), right(l, a), right(u, b), left(u, b), t);
           const low = Math.min(yAt(l), yAt(u), a, b) - 1.7;
           for (const side of [left, right])
@@ -178,7 +194,7 @@ export function terrain(s, plane, scene) {
               right(l, a + 0.003),
               right(l + 0.028, a + 0.003),
               left(l + 0.028, a + 0.003),
-              0.67,
+              0.43,
             );
           }
           patch.push({
@@ -195,6 +211,7 @@ export function terrain(s, plane, scene) {
         }
       }
       const g = new T.BufferGeometry();
+      g.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
       g.setAttribute("position", new T.Float32BufferAttribute(points, 3));
       g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
       g.computeVertexNormals();
@@ -204,12 +221,25 @@ export function terrain(s, plane, scene) {
     if (!anchor || Math.hypot(anchor.x - x, anchor.z - z) > 5) {
       anchor = { x, z };
       near = patch.filter((p) => Math.hypot(p.x - x, p.z - z) < 16);
+      buckets.clear();
+      for (const p of near) {
+        const cx = p.x + 0.5 * p.L * p.dx,
+          cz = p.z + 0.5 * p.L * p.dz;
+        const rx = Math.abs(p.dx) * p.L * 0.5 + Math.abs(p.dz) * p.r + 0.001,
+          rz = Math.abs(p.dz) * p.L * 0.5 + Math.abs(p.dx) * p.r + 0.001;
+        for (let u = Math.floor(cx - rx); u <= cx + rx; u++)
+          for (let v = Math.floor(cz - rz); v <= cz + rz; v++) {
+            const k = key(u, v);
+            if (!buckets.has(k)) buckets.set(k, []);
+            buckets.get(k).push(p);
+          }
+      }
       detailed = near.some((p) => Math.hypot(p.x - x, p.z - z) < 10);
     }
   }
   function floor(x, z) {
     let y = base(x, z);
-    for (const p of near) {
+    for (const p of buckets.get(key(x, z)) || none) {
       const u = x - p.x,
         v = z - p.z,
         t = u * p.dx + v * p.dz;
@@ -220,6 +250,24 @@ export function terrain(s, plane, scene) {
   }
   return {
     base,
+    nearest(x, z) {
+      let best = Infinity,
+        step = null;
+      for (const p of near) {
+        const dx = x - p.x,
+          dz = z - p.z,
+          t = dx * p.dx + dz * p.dz;
+        const d = Math.hypot(
+          Math.max(0, -t, t - p.L),
+          Math.max(0, Math.abs(dx * p.dz - dz * p.dx) - p.r),
+        );
+        if (d < best) {
+          best = d;
+          step = p;
+        }
+      }
+      return best < 0.18 ? step : null;
+    },
     rebuild,
     update,
     floor,
