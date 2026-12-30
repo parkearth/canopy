@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>森境臺北｜園內設施 3D 模型檢視</title><style>
+body{background:#eff4ed;color:#153d3b;margin:0 auto;padding:32px;max-width:1080px;font:16px "Noto Sans CJK TC",sans-serif}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:23px}span{color:#337565;font:600 13px monospace;letter-spacing:2px}h1{font:700 34px "Noto Serif CJK TC",serif;margin:5px 0}main{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}button{border:none;color:inherit;cursor:pointer;font:600 17px "Noto Sans CJK TC",sans-serif;text-align:left;padding:0 16px 15px;border-radius:20px;background:linear-gradient(155deg,#fff,#f9fcfc);box-shadow:0 3px 10px #3c562609}img{display:block;width:100%;background:radial-gradient(ellipse 51% 11% at 50% 78%,#3e645c20,transparent)}small{font:14px monospace;color:#679080;margin-right:12px}p{color:#486560;font-size:14px}dialog{border:none;border-radius:22px;width:min(500px,80%);color:inherit}dialog button{float:right;padding:10px}dialog::backdrop{background:#1238}
+@media(max-width:680px){main{grid-template-columns:repeat(2,1fr)}body{padding:12px}header{display:block}button{font-size:14px;padding:8px}h1{font-size:26px}}
+</style><header><div><a href="../parks.html" style="text-decoration:none;color:inherit">‹ 公園指南　</a><span>TAIPEI CANOPY　 /　 3.11</span><h1>森境臺北　公園設施圖鑑</h1></div><p>點選模型即可旋轉近看　·　類型與配色示意</p></header><main></main><dialog><button onclick="this.parentElement.close()">關閉 ✕</button><h3></h3><div id="view"></div></dialog>
+<script src="../parks.js"></script><script type="module">
+import * as T from '../vendor/three.module.min.js';
+import {apparatus} from '../apparatus.js';
+import {inspectEquipment,finish} from '../equipment.js';
+const names=new Set('組合遊具 鞦韆 搖搖樂 無障礙入口 磨石滑梯 攀爬組 戲沙坑 大轉輪 扭腰器 漫步機 雙人坐拉 整脊壓背'.split(' '));
+for(let p of parks)for(let k of 'kmb')for(let row of p[k])for(let [n] of row.slice(2))names.add(n);
+const ren=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true}),s=new T.Scene(),c=new T.PerspectiveCamera(35,1.23,.01,50);
+ren.setSize(480,390);const light=new T.DirectionalLight(0xffefd2,2.4);light.position.set(4,7,5);s.add(light,new T.HemisphereLight(0xf2faff,0xffe7cc,1.7));
+const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:.2,roughness:.39});
+finish(mat);function modal(title,h){document.querySelector('h3').textContent=title;document.querySelector('#view').innerHTML=h;document.querySelector('dialog').showModal()}
+let i=0;const cache=new WeakMap();
+const observer=new IntersectionObserver(items=>{for(let {target:b,isIntersecting} of items){
+ if(!isIntersecting)continue;observer.unobserve(b);
+ const n=cache.get(b),m=new T.Mesh(apparatus(n),mat),{center,radius}=m.geometry.boundingSphere;
+ m.position.copy(center).negate();s.add(m);c.position.set(.66,.49,1).normalize().multiplyScalar(radius*3.33);c.lookAt(0,0,0);ren.render(s,c);b.querySelector('img').src=ren.domElement.toDataURL();s.remove(m);m.geometry.dispose()
+}});
+for(let n of names){
+ let b=document.createElement('button');b.innerHTML='<img alt="" style="aspect-ratio:480/390"><small>'+String(++i).padStart(2,'0')+'</small>'+n;
+ b.onclick=()=>inspectEquipment(n,modal);document.querySelector('main').append(b);cache.set(b,n);observer.observe(b)
+}
+</script></html>

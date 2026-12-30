@@ -1253,3 +1253,7 @@ header {
 .surveyYear{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;font-size:14px}
 .surveyYear select{font:inherit;font-weight:600;border:1px solid #85a4a4;background:#f0f7f6;color:#173936;padding:10px 12px;border-radius:14px;max-width:70%}
 .surveyNote{line-height:1.6;padding:8px 12px;border-left:3px solid #779f99;background:#72978714}
+.equipList{margin:10px 0;max-height:22svh;overflow:auto;border-radius:14px;background:#719e9b0b}
+.equipLine{padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid #51807b22;font-size:14px}
+.equipLine.selected{background:#c9e9df;color:#0e4d47}
+@media(max-width:700px){body.walk #guide:not(:empty){top:calc(143px + env(safe-area-inset-top));width:max-content;max-width:92vw;font-size:13px}}

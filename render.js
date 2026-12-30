@@ -1,3 +1,4 @@
+import { equipment } from "./equipment.js";
 import { micro } from "./micro.js";
 import { starLayer } from "./protected.js";
 import { roaming } from "./roam.js";
@@ -690,10 +691,11 @@ export function view(s, ground, tap, moved) {
         .lerp(new T.Color(0xa9d4eb), clamp((u.alt - 4) / 21, 0, 1))
         .lerp(new T.Color(0xb3c2c8), day * cloud);
       scene.fog.color.copy(scene.background);
-      ring.visible = !!s.sel;
-      if (s.sel) {
-        ring.position.set(s.sel.x, 0.5, s.sel.z);
-        ring.scale.setScalar(Math.max(4, s.sel.r || 0) + 1);
+      const focus = s.sel || s.parkPoint;
+      ring.visible = !!focus;
+      if (focus) {
+        ring.position.set(focus.x, s.ground.base(focus.x,focus.z)+.12, focus.z);
+        ring.scale.setScalar(Math.max(4, focus.r || 0) + 1);
       }
     }
     dirty = true;
@@ -722,6 +724,8 @@ export function view(s, ground, tap, moved) {
     lampGeometry();
     dirty = true;
   };
+  const props=gl && equipment(s,scene,renderer,patch,mobile,()=>{dirty=true});
+  if(gl)s.installEquipment=props.set;
   s.pickGround = (X, Y) => {
     if (!$("panel").hidden) return s.prepareGround();
     if (stars.pick(X, Y)) return;
@@ -767,6 +771,8 @@ export function view(s, ground, tap, moved) {
         hit = () => s.footCards[kind](t);
       }
     }
+    const prop=props.pick(ray,Math.min(wall,125),true);
+    if(prop && prop.distance < best) {best=prop.distance; hit=()=>s.footCards.equipment(prop.o)}
     if (s.lights) for (const l of s.lamps) test(l, "lamp");
     for (const t of medium) test(t, "tree");
     for (const t of s.grove || []) test(t, "woodland");
@@ -833,6 +839,8 @@ export function view(s, ground, tap, moved) {
       cam.updateProjectionMatrix();
       len = 5;
       dirty = true;
+      if(s.equipFocus && s.player && Math.hypot(s.player.x-s.equipFocus.x,s.player.z-s.equipFocus.z)<10)
+        return Math.atan2(s.player.x-s.equipFocus.x,s.player.z-s.equipFocus.z);
       return angle;
     },
     (a) => {
@@ -913,6 +921,7 @@ export function view(s, ground, tap, moved) {
         ? Math.min(175, h * 0.2)
         : 0;
     if (gl) {
+      props.update(target,len);
       if (shift) cam.setViewOffset(w, h, 0, shift, w, h);
       else cam.clearViewOffset();
       scene.fog.density =
@@ -955,7 +964,7 @@ export function view(s, ground, tap, moved) {
         trees.children[2].visible = low;
         trees.children[3].visible = !low && len < 485;
       }
-      ring.visible = !!s.sel && len >= 64;
+      ring.visible = !s.player && (s.sel ? len >= 64 : !!s.parkPoint && len >= 30);
       cam.updateMatrixWorld();
       const active = wildlifeLayout(screen, w, h, len, time, true);
       compose(active || !!s.player, !moving, true, light, ambient);
@@ -1061,6 +1070,9 @@ export function view(s, ground, tap, moved) {
         s.lights &&
         lights &&
         ray.intersectObjects(lights.children.slice(0, 2))[0];
+      const prop=props.pick(ray,Math.min(hit?.distance??Infinity,lamp?.distance??Infinity));
+      if(prop && (!bld?.visible || (ray.intersectObject(bld,false)[0]?.distance??Infinity)>prop.distance))
+        return s.footCards.equipment(prop.o);
       if (lamp && (!hit || lamp.distance < hit.distance))
         return tap({ x: p.x, z: p.z }, null, s.lamps[lamp.instanceId]);
       if (s.lights && !dragging) {

@@ -1,4 +1,12 @@
-# 森境臺北 · Taipei Canopy 3.9.2
+# 森境臺北 · Taipei Canopy 3.11.0
+
+## 3.11.0 公園設施 3D
+
+[模型、使用方式與維護](EQUIPMENT.md) · 請完整部署 equipment-index.js、apparatus.js、equipment.js、tools/catalog311.html 及 12 區 equipment.json。
+
+## 3.10.0 公園指南
+
+[功能、資料檢核及重建流程](PARKS.md) · 首頁或地圖搜尋均可進入，請完整保留 parks.html、parks.js、parkmap.js、parkzones.js、guide.js。
 
 可直接部署至 GitHub Pages。把本層全部內容複製到 canopy 儲存庫根目錄，保留 .git、.nojekyll 和已設定的 config.js。一般地圖免金鑰。[部署說明](DEPLOY.md) · [新增照片與授權](PHOTOS34.md) · [舊版資料說明](CHECK.md)
 

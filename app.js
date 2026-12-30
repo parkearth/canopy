@@ -1,3 +1,4 @@
+import { inspectEquipment } from "./equipment.js";
 import { goldCard } from "./protected.js";
 import { indicator } from "./rhythm.js";
 import { references } from "./ecology.js";
@@ -1680,12 +1681,13 @@ on("fauna", wildIndex);
 function search(saved = false) {
   modal(
     saved ? "收藏圖鑑" : "探索臺北",
-    '<input id="query" placeholder="路名、公園、樹種或編號"><div class="tags"><button id="gold35">★ 受保護樹木</button><button id="guide31">成樹圖鑑 · 480</button>' +
+    '<input id="query" placeholder="路名、公園、樹種或編號"><div class="tags"><button id="parkGuide">公園指南 · 設施與入口</button><button id="gold35">★ 受保護樹木</button><button id="guide31">成樹圖鑑 · 480</button>' +
       [zone.park, "仁愛路四段", "臺北101", "青年公園", "山櫻花"]
         .map((k, i) => '<button id="poi' + i + '">' + k + "</button>")
         .join("") +
       '</div><div id="results"></div>',
   );
+  on("parkGuide", () => location.assign("parks.html?d=" + zone.id));
   on("gold35", () => goldList());
   on("guide31", () => library(modal, +s.date.slice(5, 7)));
   let wait;
@@ -1996,7 +1998,7 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 3.9.2",
+    "森境臺北 3.11.0",
     '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇四項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。步行在原頁操作。點「街景 ↗」會將所選位置的座標傳至 Google 地圖，在外部開啟附近街景。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。3D 街廓精細範圍約 1.05 km 見方。點全區可看行政區總覽。區界由國土測繪中心提供，門牌來自臺北市民政局。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭按樹冠形狀、季節葉量估算，重疊處累積遮光，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );
@@ -2059,6 +2061,23 @@ async function boot() {
       ]);
   };
   s.footCards = {
+    equipment(o){
+      mode(-1,true);
+      const a=o.a,g=a.kind==="g",name=g?"無障礙出入口":o.name;
+      const label={g:"無障礙出入口",k:"兒童遊戲場",m:"機械式體健",b:"固定式體健"}[a.kind];
+      const list=a.items.map(([n,count,slope],i)=>'<div class="equipLine'+(i===o.item?' selected':'')+'"><b>'+esc(n)+'</b><span>'+(g?'淨寬 '+esc(count)+' m　坡度 '+esc(slope)+'%':'列載 '+esc(count))+'</span></div>').join("");
+      s.equipFocus=o;
+      if(!s.player)s.parkPoint={x:o.x,z:o.z};
+      panel(name,'<div class="obs">'+esc(a.park)+'　·　'+label+'</div><div class="equipList">'+list+'</div>'+
+       '<p>'+(g?'寬度為人行道最小淨寬。標牌為地圖提示，未驗證整段動線。':name==="其他"?'原資料未列器材名稱，以資訊牌標示。':'造型、尺寸、朝向與排列為示意。')+
+       (g&&a.items.length>1?'多個入口共用此座標。':'')+
+       (Math.hypot(o.x-a.X,o.z-a.Z)>.05?' 模型距登載點約 '+Math.hypot(o.x-a.X,o.z-a.Z).toFixed(1)+' m。':'')+'</p>'+
+       '<div class="row"><button id="inspect311">旋轉近看</button>'+(!s.player?'<button id="visit311">第三人稱</button>':'')+'</div>'+external({x:a.X,z:a.Z}),
+       g?"ACCESS　/　無障礙":"PARK　/　公園設施");
+      on("inspect311",()=>inspectEquipment(o.name,modal));
+      on("visit311",()=>{mode(-1);v.fly(o,35,-.38,1.06,true);$("ground36").click()});
+      v.draw();
+    },
     woodland: (t) => {
       mode(-1, true);
       panel(
@@ -2092,6 +2111,26 @@ async function boot() {
     true,
   );
   await load(s.cx, s.cz);
+  if(s.installEquipment) {
+    const initProps=get(path+"equipment.json").then(data=>{
+      s.installEquipment(data);
+      if(query.has("equip")){
+        const [si,oi]=query.get("equip").split(".").map(Number);
+        const o=data[si]?.objs[oi];
+        if(o){
+          s.equipFocus=o;s.parkPoint={x:o.x,z:o.z};
+          v.fly(o,35,-.38,1.13,true);v.draw();
+          tell(o.a.park+" · "+o.name+"　點選模型看詳情");
+        }
+      }
+    }).catch(()=>tell("公園設施資料載入失敗"));
+    if(query.has("equip"))await initProps;
+  }
+  if (!s.equipFocus && query.has("parkPoint")) {
+    s.parkPoint = startPoint;
+    v.draw();
+    tell(query.get("parkPoint").slice(0,65) + "　·　位置示意");
+  }
   if (query.has("example")) {
     mode(0);
     $("example").click();

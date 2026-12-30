@@ -51,6 +51,7 @@ export async function enter(d, p = home(d), opts = {}) {
       "protected.json",
       "city/index.json",
       "fauna.json",
+      "equipment.json",
       "lamps/index.json",
       "../../forest.html",
     ];

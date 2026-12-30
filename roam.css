@@ -490,3 +490,4 @@ body.onFoot #panel :is(#focus, #allAnimal, #fold, #treeWild) {
     transition: none;
   }
 }
+body.onFoot #panel:not([hidden]){animation:none!important;opacity:1;pointer-events:auto}

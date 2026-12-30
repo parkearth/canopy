@@ -213,6 +213,13 @@ export function roaming(s, actors, cam, target, start, restore) {
   let shadowBody;
 
   function spawn() {
+    const aim=s.equipFocus;
+    if(aim && Math.hypot(aim.x-target.x,aim.z-target.z)<6)
+      for(let r of [5,6.5,4,8])for(let theta of [-.4,.4,0,-1,1,2,-2,3]){
+        const x=aim.x+r*Math.sin(theta),z=aim.z+r*Math.cos(theta);
+        refresh(x,z);
+        if(inside(zone,{x,z})&&!blocked(x,z,true,1.1))return {x,z}
+      }
     for (let r = 0; r <= 100; r += 1.5)
       for (let a = 0; a < 6.28; a += 0.35) {
         const x = target.x + r * Math.sin(a),
@@ -315,7 +322,7 @@ export function roaming(s, actors, cam, target, start, restore) {
       $("who36").querySelector("img").src = "players/" + k + ".webp";
       $("who36").querySelector("b").textContent = names[k];
       picker.close();
-      tip("滑動轉向 · 點樹木、路燈或動物看卡片");
+      tip("滑動轉向 · 點選設施、樹木、路燈或動物");
     } catch (e) {
       console.error(e);
       if (seq === token)
