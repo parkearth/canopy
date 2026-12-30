@@ -1,6 +1,15 @@
-# 森境臺北 · Taipei Canopy 3.9.1
+# 森境臺北 · Taipei Canopy 3.9.2
 
 可直接部署至 GitHub Pages。把本層全部內容複製到 canopy 儲存庫根目錄，保留 .git、.nojekyll 和已設定的 config.js。一般地圖免金鑰。[部署說明](DEPLOY.md) · [新增照片與授權](PHOTOS34.md) · [舊版資料說明](CHECK.md)
+
+## 3.9.2 動物調查更新（2026-12-29 發布）
+
+在動物圖鑑選「2025」，再依鳥類、行政區、物種、位置展開，也能搜尋「大安區 白頭翁」。全部年度包含原有哺乳類概略區域，指定年份只顯示具調查日期的資料。
+
+- [官方資料集](https://data.taipei/dataset/detail?id=084c5d95-7e9f-49ad-8ab9-d741a9564189) 的 [2024 下](https://data.taipei/api/frontstage/tpeod/dataset/resource.download?rid=f8e89bf6-a27b-43bc-9af3-0e94e52e8111) 與 [2025 上](https://data.taipei/api/frontstage/tpeod/dataset/resource.download?rid=7d0c396f-bd2f-4ead-b8f7-804f0b7a9d28) 分別含 349 與 4,896 列鳥類。依欄位日期為 2025/03/19 至 2025/11/23，保留來源標記，不自行改寫日期。排除魚、昆蟲和植物。
+- 5,245 列按各檔全部 12 欄完全相同比對，合併顯示為 3,369 筆。保留相同列出現次數，不將列數視為動物數。原始數量未換算，樣區統計須依各卡備註。原有 2024 年 3,110 筆維持舊版編號與順序。
+- 90 個調查座標與既有點位重合。43 種有既有模型，共 1,999 筆，寫入各區 fauna.json。另 38 種共 1,370 筆，僅在圖鑑與樹旁查詢載入 zones/survey.json，支援定位，不新增微小點擊目標。無新增哺乳類調查。
+- 從網站根目錄執行 python tools/update392.py 2024下.csv 2025上.csv 重建這一版，再執行 node tools/ecology.mjs 驗證。舊版 tools/fauna.py 只供 2024 年基礎資料使用。原檔 SHA-256 詳見 tools/sources392.json。
 
 ## 3.9.1 山林步道與觸控修正
 

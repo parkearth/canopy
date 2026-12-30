@@ -100,12 +100,12 @@ assert.ok(excluded.every((r) => r[4] || r[5]));
 const bio = data("fauna"),
   obs = bio.flatMap((a) => a[2]);
 assert.equal(bio.length, 281);
-assert.equal(obs.length, 3110);
+assert.equal(obs.length, 5109);
 assert.equal(new Set(obs.map((r) => r[0])).size, 73);
 assert.ok(
   obs.every(
     (r) =>
-      r[2].startsWith("2024") &&
+      ["2024","2025"].includes(r[2].slice(0,4)) &&
       ["bird", "hawk", "egret", "duck", "snake", "turtle"].includes(r[1]),
   ),
 );

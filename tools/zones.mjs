@@ -36,7 +36,7 @@ for (const z of list) {
   }
 }
 assert.equal(keys.size, 0);
-assert.deepEqual([total, lamps, sites, animals], [174807, 138606, 281, 3110]);
+assert.deepEqual([total, lamps, sites, animals], [174807, 138606, 281, 5109]);
 const roads = read("address/roads");
 let addresses = 0;
 const ds = new Set();

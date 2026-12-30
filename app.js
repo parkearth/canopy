@@ -1428,6 +1428,12 @@ function updateActivity() {
       "　" +
       indicator(el.dataset.name, s.sun?.y ?? 1);
 }
+function surveyNote(r) {
+  if (r.length < 10) return "";
+  return '<p class="surveyNote">' + (r[10] ? '<strong>此座標對應多個樣區，位置僅供參考。</strong><br>' : "") + esc(r[7]) +
+    '<br>來源檔名年度標記「' + (r[9] === 0 ? '2024－下' : '2025－上') +
+    '」，依實際調查日歸年。' + (r[8] > 1 ? '相同原始列共 ' + r[8] + ' 筆，合併顯示，數量未加總。' : '') + '</p>';
+}
 function animalCard(a) {
   mode(-1);
   s.observation = a;
@@ -1456,13 +1462,13 @@ function animalCard(a) {
         "</div>" +
         stats([
           ["調查日期", date.slice(4, 6) + "/" + date.slice(6)],
-          ["數量", count],
+          ["原列數量", count],
           ["同點紀錄", a.rows.length],
         ]) +
         '<button class="primary" id="watchAnimal">◉　3D 觀察　·　' +
         actions[catalog[n].mode] +
         '</button><div class="row"><button id="prevAnimal">‹ 上一筆</button><button id="allAnimal">全市圖鑑</button><button id="nextAnimal">下一筆 ›</button></div>' +
-        "<p>2024 年調查紀錄 " +
+        surveyNote(a.rows[a.index]) + "<p>" + date.slice(0,4) + " 年調查紀錄 " +
         (a.index + 1) +
         " / " +
         a.rows.length +
@@ -1472,7 +1478,7 @@ function animalCard(a) {
         '<div class="row"><a href="https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=' +
         encodeURIComponent(n) +
         '" target="_blank" rel="noopener">物種影像 ↗</a><a target="_blank" rel="noopener" href="https://data.taipei/dataset/detail?id=084c5d95-7e9f-49ad-8ab9-d741a9564189">臺北市動保處 ↗</a></div>',
-      "WILDLIFE  /  2024",
+      "WILDLIFE  /  " + date.slice(0,4),
     );
   for (const [id, d] of [
     ["prevAnimal", -1],
@@ -1527,6 +1533,10 @@ async function wildIndex(anchor = null) {
     localOnly = true;
     sites = [...s.sites, ...mammals.filter((a) => a.zone !== zone.id)];
   }
+  let supplemental = true;
+  try {
+    sites.push(...(await get("zones/survey.json")).filter(a => !localOnly || a.zone === zone.id));
+  } catch { supplemental = false; }
   const items = sites
     .flatMap((a) =>
       a.rows.map((r, i) => ({
@@ -1541,11 +1551,11 @@ async function wildIndex(anchor = null) {
     .sort((a, b) => a.d - b.d);
   modal(
     near ? "樹旁 250 m · 動物調查" : "動物圖鑑",
-    '<input id="query" aria-label="搜尋圖鑑" placeholder="輸入行政區、物種或區域"><p>' +
-      (localOnly ? "全市索引未載入，僅顯示本區調查與補充資料。" : "") +
+    '<input id="query" aria-label="搜尋圖鑑" placeholder="搜尋行政區、物種或樣區"><div class="surveyYear"><label for="year392">調查年度</label><select id="year392"><option value="">全部年度及監測區域</option><option>2025</option><option>2024</option></select></div><p>' +
+      (supplemental ? "" : "補充鳥類索引未載入。") + (localOnly ? "全市索引未載入，僅顯示本區調查與補充資料。" : "") +
       (near
-        ? '僅計入 2024 年調查點，無法證明棲息於這株樹。<button id="entire">全市圖鑑</button>'
-        : "鳥類、爬蟲類取自 2024 年調查。哺乳類來自市府相機監測報導，僅標示概略區域。") +
+        ? '僅計入 2024、2025 年調查點，無法證明棲息於這株樹。<button id="entire">全市圖鑑</button>'
+        : "行政區依原始座標判定，可能與樣區文字不同。2025 年相同列合併顯示，筆數不代表個體數。哺乳類僅示意監測區域。") +
       '</p><div id="results"></div>',
   );
   on("entire", () => wildIndex());
@@ -1555,11 +1565,12 @@ async function wildIndex(anchor = null) {
   function list() {
     const q = norm($("query").value.trim()),
       rows = items.filter((o) =>
+        (!$("year392").value || (!o.a.area && o.r[2].startsWith($("year392").value))) &&
         q
           .split(/\s+/)
           .every((w) =>
             norm(
-              [category(o), o.district, o.r[0], o.a.area || ""].join(" "),
+              [category(o), o.district, o.r[0], o.a.area || "", o.r[2], o.r[7] || ""].join(" "),
             ).includes(w),
           ),
       ),
@@ -1582,7 +1593,7 @@ async function wildIndex(anchor = null) {
           key +
           "　" +
           (level === 2
-            ? part.length + " 筆"
+            ? part.length + " 筆" + (part[0].a.survey ? " · 僅調查" : "")
             : new Set(part.map((o) => o.r[0])).size + " 種");
         branch.append(label);
         parent.append(branch);
@@ -1601,7 +1612,7 @@ async function wildIndex(anchor = null) {
               : r[2] +
                 " · " +
                 r[3] +
-                " 隻 · 距" +
+                "（原列） · 距" +
                 (near ? "樹木" : "視心") +
                 " " +
                 Math.round(d) +
@@ -1609,6 +1620,25 @@ async function wildIndex(anchor = null) {
             b.append(small);
             branch.append(b);
             b.onclick = async () => {
+              if (a.survey) {
+                const prev = $("query").value, year = $("year392").value;
+                modal(r[0], '<p>鳥綱 · 調查紀錄，無 3D 模型</p><p>' + esc(zones[a.zone-1].name) +
+                  ' · ' + lat.toFixed(5) + '° N · ' + lon.toFixed(5) + '° E</p><p>' +
+                  r[2].slice(0,4) + '/' + r[2].slice(4,6) + '/' + r[2].slice(6) +
+                  ' · 原列數量 ' + r[3] + ' · ' + esc(r[4]) + ' · 不準度 ' + esc(r[5]) +
+                  '</p>' + surveyNote(r) + '<div class="row"><button id="back392">返回圖鑑</button><button id="loc392">前往調查點</button></div><p><a href="https://data.taipei/dataset/detail?id=084c5d95-7e9f-49ad-8ab9-d741a9564189" target="_blank" rel="noopener">臺北市動保處 ↗</a></p>');
+                on("back392",async () => {
+                  await wildIndex(near ? anchor : null);
+                  $("query").value=prev; $("year392").value=year; $("query").oninput();
+                });
+                on("loc392",async () => {
+                  close();
+                  if (a.zone !== zone.id) return cross(zones[a.zone-1],a);
+                  mode(-1); v.fly(a,130,-0.35,0.78,true); await load(a.x,a.z);
+                  tell(r[0] + " · 調查點，非即時位置");
+                });
+                return;
+              }
               close();
               if (a.zone !== zone.id)
                 return cross(zones[a.zone - 1], a, false, {
@@ -1643,6 +1673,7 @@ async function wildIndex(anchor = null) {
     group(box, rows, 0);
   }
   $("query").oninput = list;
+  $("year392").onchange = list;
   list();
 }
 on("fauna", wildIndex);
@@ -1965,7 +1996,7 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 3.9.1",
+    "森境臺北 3.9.2",
     '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇四項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。步行在原頁操作。點「街景 ↗」會將所選位置的座標傳至 Google 地圖，在外部開啟附近街景。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。3D 街廓精細範圍約 1.05 km 見方。點全區可看行政區總覽。區界由國土測繪中心提供，門牌來自臺北市民政局。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭按樹冠形狀、季節葉量估算，重疊處累積遮光，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );
@@ -2088,7 +2119,7 @@ async function boot() {
         x,
         z,
         rows,
-        index: 0,
+        index: Math.max(0, rows.findIndex(r=>r[2].startsWith("2025"))),
         zone: zone.id,
         num,
       }));
