@@ -1,3 +1,4 @@
+import {foundation} from "./foundation.js";
 import { equipment } from "./equipment.js";
 import { micro } from "./micro.js";
 import { starLayer } from "./protected.js";
@@ -271,19 +272,17 @@ export function view(s, ground, tap, moved) {
       ? s.bld.reduce((a, b) => a + (b[4]?.length || 0), 0)
       : 0;
     if (count) {
-      const data = new Float32Array(count),
+      const floors = new Float32Array(count/3), data = new Float32Array(count),
         color = new Float32Array(count);
       let offset = 0;
       for (let [id, h, k, p, mesh] of s.bld) {
         if (!mesh) continue;
         data.set(mesh, offset);
         if (s.player) {
-          const y = s.ground.base(p[0], p[1]);
-          for (let j = 0; j < mesh.length; j += 3)
-            data[offset + j + 1] +=
-              mesh[j + 1] < 0.2
-                ? Math.min(y, s.ground.base(mesh[j], mesh[j + 2])) - 0.45
-                : y;
+          const {floor,bottom}=foundation(p,s.ground.base);
+          floors.fill(floor,offset/3,(offset+mesh.length)/3);
+          for(let j=1;j<mesh.length;j+=3)
+            data[offset+j]=mesh[j]<.2 ? bottom : floor+mesh[j];
         }
         const tint = 0.83 + 0.17 * Math.abs(Math.sin(p[0] * 0.88 + p[1]));
         for (let j = 0; j < mesh.length; j += 3) {
@@ -296,6 +295,7 @@ export function view(s, ground, tap, moved) {
       }
       let geometry = new T.BufferGeometry();
       geometry.setAttribute("position", new T.BufferAttribute(data, 3));
+      geometry.setAttribute("datum", new T.BufferAttribute(floors,1));
       geometry.setAttribute("color", new T.BufferAttribute(color, 3));
       geometry.computeVertexNormals();
       bld = new T.Mesh(
@@ -313,11 +313,12 @@ export function view(s, ground, tap, moved) {
       dirty = true;
       return;
     }
-    let pos = [],
+    let pos = [], floors=[],
       colors = [],
       idx = [];
     for (let [id, height, k, p] of s.bld) {
       if (!s.build || (!k && !s.guess) || p.length < 8) continue;
+      const {floor,bottom}=s.player?foundation(p,s.ground.base):{floor:0,bottom:-.1};
       let pts = [],
         col = new T.Color(k === 2 ? "#c6c9c0" : k ? "#a3b8b8" : "#759499"),
         off = pos.length / 3;
@@ -325,12 +326,13 @@ export function view(s, ground, tap, moved) {
         let x = p[i],
           z = p[i + 1];
         pts.push(new T.Vector2(x, z));
+        floors.push(floor,floor);
         pos.push(
           x,
-          height + s.ground.base(p[0], p[1]),
+          height + floor,
           z,
           x,
-          s.ground.base(x, z) - 0.1,
+          bottom,
           z,
         );
         colors.push(
@@ -351,6 +353,7 @@ export function view(s, ground, tap, moved) {
     let geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
     geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    geo.setAttribute("datum",new T.Float32BufferAttribute(floors,1));
     geo.setIndex(idx);
     geo = geo.toNonIndexed();
     geo.computeVertexNormals();
@@ -886,7 +889,7 @@ export function view(s, ground, tap, moved) {
       const t = time * 0.001,
         phase = (t + 1.2 + 1.4 * Math.sin(0.29 * t)) % 12;
       const breeze =
-        s.breeze &&
+        !s.using && s.breeze &&
         !reduced.matches &&
         !dragging &&
         !flight &&

@@ -491,3 +491,12 @@ body.onFoot #panel :is(#focus, #allAnimal, #fold, #treeWild) {
   }
 }
 body.onFoot #panel:not([hidden]){animation:none!important;opacity:1;pointer-events:auto}
+#roam #use312,#roam #ride312{position:absolute;left:50%;transform:translateX(-50%);border:1px solid #ffffffac;border-radius:26px;background:linear-gradient(160deg,#21575abf,#092b37e8);box-shadow:inset 0 2px 4px #eeffff66,0 5px 20px #05242b36;backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px);color:white;font:600 15px system-ui;z-index:5}
+#roam #use312{bottom:calc(var(--safe) + 171px);max-width:94%;width:max-content;min-height:46px;padding:9px 21px}
+#roam #ride312{bottom:var(--safe);width:min(92%,385px);padding:15px 18px}
+#ride312>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#ride312 input{width:100%;height:32px;accent-color:#a4ead9;touch-action:none}
+#roam #ride312 button{position:static;flex:1;padding:8px 2px;min-height:43px;background:linear-gradient(#fcffff,#bdd6da);border:1px solid white;border-radius:18px;font:600 14px system-ui;color:#113e44}
+#roam #ride312 #end312{background:#ffdfa8;color:#55391b}
+body.riding312 #roam :is(#pad36,#dash36,#vel36,#trail36,#center36,.rbar,#tip36),body.onFoot:has(#panel:not([hidden])) #use312,#roam #ride312[hidden],#roam #use312[hidden]{display:none!important}
+@media(max-height:520px){#roam #ride312{left:auto;right:12px;width:260px;transform:none;bottom:12px}#roam #use312{bottom:32px}}

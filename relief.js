@@ -8,7 +8,7 @@ export async function loadRelief(path) {
   };
   const [[x0, z0, w, h, ways], buf] = await Promise.all([
     read("grade.json").then((r) => r.json()),
-    read("terrain.bin").then((r) => r.arrayBuffer()),
+    read("ground312.bin").then((r) => r.arrayBuffer()),
   ]);
   const H = new Int16Array(buf);
   if (H.length !== w * h) throw Error("terrain");

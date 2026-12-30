@@ -2,6 +2,7 @@
 import * as T from './vendor/three.module.min.js';
 const V=(...a)=>new T.Vector3(...a),Y=V(0,1,0),pi=Math.PI,tw=pi*2;
 export function apparatus(n,hi=true){
+ let part=0;const groups=[[],[],[]];
  const P=[],N=[],C=[],F=[],I=[],S=hi?14:6,shapes=new Map(),colors=new Map();
  const sea=0x087975,ink=0x243e4b,steel=0xc0cdd0,rubber=0x28333b,red=0xe05632,
  gold=0xffb638,blue=0x2062bd,milk=0xfff5d8,leaf=0x79ae48,wood=0xb97843;
@@ -15,7 +16,7 @@ export function apparatus(n,hi=true){
     C.push(c.r*shade,c.g*shade,c.b*shade);
     F.push(color===steel?1:color===rubber?2:color===wood||color===0xd7a361?3:color===0xe3ccb0||color===0xe8c88a?4:0)
    }
-   for(let i=0;i<g.index.count;i++)I.push(base+g.index.array[i])
+   for(let i=0;i<g.index.count;i++)groups[part].push(base+g.index.array[i])
  }
  function shape(k,f){if(!shapes.has(k))shapes.set(k,f());return shapes.get(k)}
  function box(x,y,z,w,h,d,c=sea,rx=0,ry=0){add(shape(1,()=>new T.BoxGeometry()),V(x,y,z),V(w,h,d),c,new T.Quaternion().setFromEuler(new T.Euler(rx,ry,0,'YXZ')))}
@@ -97,8 +98,8 @@ export function apparatus(n,hi=true){
  case '鞦韆':
   for(let d of both){for(let u of both)rod([1.46*d,-.11,u*1.06],[1.46*d,2.56,0],.077,sea);rod([1.46*d,1,-.65],[1.46*d,1,.65],.046,gold)}
   rod([-1.61,2.55,0],[1.61,2.55,0],.085,red);
-  for(let d of both){let x=.65*d;seat(x,.49,0,rubber);
-   for(let u of both){let b=x+u*.2;rod([b,.49,0],[b,2.51,0],.015,steel);rim(b,2.48,0,.062,.018,ink);
+  for(let d of both){let x=.65*d;part=d<0?1:0;box(x,.49,0,.55,.085,.39,rubber);
+   for(let u of both){let b=x+u*.272;rod([b,.49,0],[b,2.51,0],.015,steel);rim(b,2.48,0,.062,.018,ink);
     if(hi)loop(21,i=>rim(b,.55+.09*i,0,.039,.008,steel,i%2===0))}
   }break;
  case '搖搖樂':{
@@ -119,20 +120,24 @@ export function apparatus(n,hi=true){
   loop(4,j=>loop(10,i=>{let a=pt(i,j);for(let b of [pt(i+1,j),pt(i,j+1),pt(i-1,j+1)])rod(a,b,.027,j%2?gold:sea);if(hi)oval(...a,.065,.065,.065,red)}));break}
  case '大轉輪':case '肩關節康復器':case '手部訓練器':case '雙人手部訓練器':case '推拉康復器':
   post(0,0,1.7);for(const d of n==='大轉輪'?[0]:both){
-   let x=d*.385;rod([0,1.36,0],[x,1.36,.18],.051,sea);wheel(x,1.36,.25,d===0?.53:n.includes('手部')?.218:.312)}
+   let x=d*.385;rod([0,1.36,0],[x,1.36,.18],.051,sea);part=d>0?2:1;wheel(x,1.36,.25,d===0?.53:n.includes('手部')?.218:.312);part=0}
   if(n==='雙人手部訓練器')for(let d of both)wheel(d*.38,1.36,-.25,.218);
   if(n==='推拉康復器')for(let d of both)rod([.38*d,.52,.22],[.38*d,1.3,.22],.026,steel);
   break;
  case '扭腰器':
-  post(0,0,1.22);rim(0,1.05,0,.41,.039,sea,true);loop(3,i=>{let x=Math.sin(tw*i/3),z=Math.cos(tw*i/3);rod([0,1,0],[x*.4,1.05,z*.4],.037,sea);rod([0,.075,0],[x*.83,.075,z*.83],.06,ink);cyl(x*.83,.076,z*.83,.127,.27,gold);cyl(x*.83,.2,z*.83,.02,.245,rubber);if(hi)for(let r of [.1,.18,.22])rim(x*.83,.224,z*.83,r,.006,steel,true)});break;
+  post(0,0,1.22);rim(0,1.05,0,.41,.039,sea,true);loop(3,i=>{let x=Math.sin(tw*i/3),z=Math.cos(tw*i/3);rod([0,1,0],[x*.4,1.05,z*.4],.037,sea);rod([0,.075,0],[x*.83,.075,z*.83],.06,ink);part=i===0?1:0;cyl(x*.83,.076,z*.83,.127,.27,gold);cyl(x*.83,.2,z*.83,.02,.245,rubber);box(x*.83,.228,z*.83+.182,.038,.009,.07,gold);if(hi)for(let r of [.1,.18,.22])rim(x*.83,.224,z*.83,r,.006,steel,true);part=0});break;
  case '滑雪器':case '漫步機':case '浪板器':case '下肢康復器':
   for(let d of both){
    post(d*.61,0,1.33);rod([d*.61,1.14,0],[d*.21,1.14,0],.058,steel);
-   const z=n==='漫步機'?.31*d:0,x=n==='浪板器'?.45*d:.23*d;
-   rod([d*.47,1.14,0],[x,.195,z],.043,gold);box(x,.18,z,.24,.075,.44,rubber);
+   const walker=n==='漫步機'||n==='滑雪器',z=0,x=n==='浪板器'?.45*d:walker?.158*d:.23*d;
+   part=walker?(d<0?1:2):0;
+   if(walker){rod([d*.435,1.14,0],[d*.31,.17,0],.043,gold);rod([d*.31,.17,0],[x,.17,0],.035,steel)}
+   else rod([d*.47,1.14,0],[x,.195,z],.043,gold);
+   box(x,.18,z,.24,.075,.44,rubber);
    if(hi)loop(7,j=>box(x,.22,z-.15+.05*j,.21,.01,.012,steel));
    if(n==='下肢康復器')rim(d*.35,.42,0,.225,.025,red);
-   if(n==='滑雪器')rod([x,.2,z],[x,1.56,-.31],.032,ink);
+   if(n==='滑雪器')tube([[d*.435,1.14,0],[d*.43,1.5,-.12],[d*.32,1.56,-.12]],.032,ink);
+   part=0;
    tube([[d*.61,1,0],[d*.61,1.33,-.39],[0,1.33,-.39]],.039,sea)
   }if(n==='浪板器')box(0,.16,0,1.02,.075,.43,sea);break;
  case '健騎器':case '划船器':case '雙人坐蹬':case '雙人坐推':case '坐推拉訓練器':case '坐拉坐推器':case '坐蹬訓練器':case '雙人坐拉':{
@@ -212,5 +217,5 @@ export function apparatus(n,hi=true){
  }
  const g=new T.BufferGeometry();
  for(let [k,data] of [['position',P],['normal',N],['color',C]])g.setAttribute(k,new T.Float32BufferAttribute(data,3));
- g.setAttribute('finish',new T.Float32BufferAttribute(F,1));g.setIndex(I);g.computeBoundingBox();g.computeBoundingSphere();return g
+ g.setAttribute('finish',new T.Float32BufferAttribute(F,1));g.userData.spans=groups.map(l=>l.length);g.setIndex(groups.flat());g.computeBoundingBox();g.computeBoundingSphere();return g
 }

@@ -1,3 +1,4 @@
+import { rider, machinery, activities } from "./motion312.js";
 import { footing } from "./footing.js";
 import { contacts } from "./contact.js";
 import * as T from "./vendor/three.module.min.js";
@@ -123,11 +124,13 @@ export function roaming(s, actors, cam, target, start, restore) {
     $("msg36").textContent = "左手移動，右手滑動轉向。點快跑可切換速度。";
     for (const b of picker.querySelectorAll("[data-role]"))
       b.setAttribute("aria-pressed", b.dataset.role === hero);
+    if(s.startRide)$("msg36").textContent="選擇神農氏或探險家體驗「"+activities[s.startRide.name]+"」。白鹿可在一旁散步。";
     picker.showModal();
   }
   trigger.onclick = $("who36").onclick = choose;
   $("cancel36").onclick = () => picker.close();
   picker.onclose = () => {
+    s.startRide=null;
     token++;
   };
   function dispose(root) {
@@ -212,6 +215,91 @@ export function roaming(s, actors, cam, target, start, restore) {
   };
   let shadowBody;
 
+  // Use a separate actor mesh while the city depth buffer stays cached.
+  let ride=null,nearest=null,scanTime=0;
+  const play=document.createElement("button"),deck=document.createElement("div");
+  play.id="use312";play.hidden=deck.hidden=true;deck.id="ride312";
+  deck.innerHTML='<div><b id="title312"></b><output id="speed312"></output></div><input aria-label="動作速度" id="tempo312" type="range" min="55" max="135" step="5" value="100"><div><button id="pause312">暫停</button><button id="angle312">換視角</button><button id="end312">離開設施</button></div>';
+  hud.append(play,deck);
+  function scan(time){
+    if(time<scanTime)return;scanTime=time+260;
+    const p=s.player;
+    let score=Infinity;nearest=null;
+    for(const o of s.props||[]){
+      if(!activities[o.name])continue;
+      const d=Math.hypot(p.x-o.x,p.z-o.z);
+      if(d>8)continue;
+      const rank=d-(o===s.equipFocus?6:0);
+      if(rank<score){score=rank;nearest=o}
+    }
+    play.hidden=!nearest||hero==='deer';
+    if(!play.hidden)play.textContent='▶　'+activities[nearest.name]+'　·　'+nearest.name
+  }
+  function begin(o){
+    if(!s.player||ride||!o||!activities[o.name])return;
+    if(hero==='deer'){tip('請切換為人形角色');return}
+    const p=s.player;
+    if(Math.hypot(p.x-o.x,p.z-o.z)>9){s.prepareGround();tip('請靠近設施至 9 公尺內');return}
+    reset();s.prepareGround();
+    const m=machinery(o.name),rig=rider(pivot,obj,o.name,m);
+    const origin=new T.Vector3(o.x,s.ground.floor(o.x,o.z)+.015,o.z);
+    m.mesh.position.copy(origin);actors.add(m.mesh);
+    ride={o,m,rig,origin,time:0,rate:1,paused:false,view:0,changed:true,home:[p.x,p.z],ended:false};
+    s.using=o;p.x=o.x;p.z=o.z;p.speed=0;
+    shade.visible=cast.visible=false;
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('look36').animate?.([{opacity:1,background:'#103234'},{opacity:0,background:'#103234'}],320);
+    level.value=origin.y;shadowBody.visible=s.sun.y>.015;
+    document.body.classList.add('riding312');
+    deck.hidden=false;play.hidden=true;
+    $('tempo312').value=100;$('speed312').textContent='1.00 ×';
+    $('title312').textContent=o.name+'　/　'+activities[o.name];
+    $('pause312').textContent='暫停';$('tip36').textContent='';
+  }
+  addEventListener('resize',()=>{if(ride)ride.changed=true});
+  function stop(){
+    if(!ride)return;
+    const {home,rig,m}=ride;
+    rig.reset();m.dispose();s.using=null;ride=null;
+    document.body.classList.remove('riding312');deck.hidden=true;
+    shade.visible=cast.visible=true;
+    const p=s.player;[p.x,p.z]=home;refresh(p.x,p.z);
+    if(blocked(p.x,p.z,true,.43)){const alt=spawn();if(alt)Object.assign(p,alt)}
+    reset();scanTime=0;p.changed=true;checkedTiles=null;
+    follow=0;eyeY=s.ground.floor(p.x,p.z);arm=5;
+    cam.fov=lens;cam.updateProjectionMatrix();last=0;
+    animate('Idle');tip('已離開設施')
+  }
+  s.useEquipment=begin;
+  play.onclick=()=>begin(nearest);
+  $('tempo312').oninput=e=>{if(ride){ride.rate=+e.target.value/100;$('speed312').textContent=ride.rate.toFixed(2)+' ×'}};
+  $('end312').onclick=stop;
+  $('pause312').onclick=()=>{
+    if(!ride)return;
+    if(ride.ended){ride.time=0;ride.ended=false;ride.changed=true}
+    ride.paused=!ride.paused;$('pause312').textContent=ride.paused?'繼續':'暫停';
+  };
+  $('angle312').onclick=()=>{if(ride){ride.view=(ride.view+1)%3;ride.changed=true}};
+  function rideFrame(dt){
+    const a=ride,n=a.o.name;
+    if(a.paused&&!a.changed)return false;
+    if(!a.paused)a.time+=dt*a.rate;
+    if(a.time>=a.rig.duration){a.time=a.rig.duration;a.ended=a.paused=true;$('pause312').textContent='再滑一次'}
+    a.rig.update(a.time);
+    pivot.position.add(a.origin);pivot.updateMatrixWorld(true);
+    const changed=a.changed;a.changed=false;
+    let azimuth=0;
+    if(changed){
+      const slide=a.rig.duration!==Infinity,sw=n==='鞦韆',back=/扭腰|漫步|滑雪|轉輪|手部|肩關節/.test(n);
+      const look=slide?[0,1.02,n==='組合遊具'?1.57:.63]:sw?[-.65,1.12,0]:[0,n==='單槓'?1.43:1.04,back?.43:0];
+      azimuth=(back?Math.PI:0)+[1.04,-1.2,.29][a.view];
+      const R=(slide||sw?4.35:3.12)*Math.max(1,.88/cam.aspect);
+      target.copy(a.origin).add(new T.Vector3(...look));
+      cam.position.set(Math.sin(azimuth)*R,R*(a.view===1?.43:.2),Math.cos(azimuth)*R).add(target);
+      cam.fov=43;cam.lookAt(target);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+    }
+    return {changed,yaw:changed?azimuth:smoothYaw,moving:false}
+  }
+
   function spawn() {
     const aim=s.equipFocus;
     if(aim && Math.hypot(aim.x-target.x,aim.z-target.z)<6)
@@ -287,7 +375,7 @@ export function roaming(s, actors, cam, target, start, restore) {
       }
       mix?.stopAllAction();
       dispose(obj);
-      hero = k;
+      hero = k;s.hero=k;scanTime=0;
       obj = gltf.scene;
       obj.rotation.y = k === "deer" ? Math.PI : 0;
       obj.traverse((o) => {
@@ -321,7 +409,9 @@ export function roaming(s, actors, cam, target, start, restore) {
       s.player.changed = true;
       $("who36").querySelector("img").src = "players/" + k + ".webp";
       $("who36").querySelector("b").textContent = names[k];
-      picker.close();
+      const auto=s.startRide;
+      s.startRide=null;picker.close();
+      if(auto&&hero!=='deer'){begin(auto);return}
       tip("滑動轉向 · 點選設施、樹木、路燈或動物");
     } catch (e) {
       console.error(e);
@@ -334,6 +424,7 @@ export function roaming(s, actors, cam, target, start, restore) {
   function leave() {
     if (!s.player) return;
     reset();
+    stop();s.hero=null;play.hidden=true;
     pivot.removeFromParent();
     fill.removeFromParent();
     mix.stopAllAction();
@@ -416,7 +507,7 @@ export function roaming(s, actors, cam, target, start, restore) {
     steer(e);
   };
   look.onpointerdown = (e) => {
-    if (drag || !s.player) return;
+    if (ride || drag || !s.player) return;
     drag = {
       i: e.pointerId,
       x: e.clientX,
@@ -481,6 +572,8 @@ export function roaming(s, actors, cam, target, start, restore) {
   pad.oncontextmenu = look.oncontextmenu = (e) => e.preventDefault();
   addEventListener("keydown", (e) => {
     if (!s.player || picker.open) return;
+    if(ride){if(e.code==='Escape')stop();else if(e.code==='Space'&&!e.repeat){e.preventDefault();$('pause312').click()}return}
+    if(e.code==='KeyE'&&nearest&&$('panel').hidden&&!e.repeat){begin(nearest);return}
     if (!$("panel").hidden) {
       if (e.code === "Escape") s.prepareGround();
       return;
@@ -508,6 +601,8 @@ export function roaming(s, actors, cam, target, start, restore) {
       document.querySelector("dialog[open]")
     )
       return false;
+    if(ride)return rideFrame(dt);
+    scan(time);
     s.ground.update(p.x, p.z);
     const turn = key("ArrowLeft") - key("ArrowRight");
     yawRate += (turn * 2.15 - yawRate) * (1 - Math.exp(-dt * 12));

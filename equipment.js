@@ -31,7 +31,7 @@ export function equipment(s,scene,renderer,patch,mobile,wake){
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.43,metalness:.22});
  const badge=mat.clone();badge.emissive.setHex(0x152744);badge.emissiveIntensity=.46;
  for(const m of [mat,badge]){patch(m,'apparatus');finish(m)}
- let lastX=Infinity,lastZ=Infinity,prevRange=-1,foot,center,queued=false;
+ let using=null,lastX=Infinity,lastZ=Infinity,prevRange=-1,foot,center,queued=false;
  const tile=(x,z)=>Math.floor(x/80)+':'+Math.floor(z/80);
  function set(data){
   for(let a of data)for(let o of a.objs){
@@ -41,6 +41,7 @@ export function equipment(s,scene,renderer,patch,mobile,wake){
  }
  function update(target,len){
   if(!grid.size)return;
+  if(using!==s.using){using=s.using;lastX=Infinity}
   const {x,z}=s.player||target,range=s.player?85:len>430?0:len>145?235:135;
   if(!queued&&range===prevRange&&foot===!!s.player&&center===s.cx+':'+s.cz&&Math.hypot(x-lastX,z-lastZ)<(s.player?3:7))return;
   queued=false;prevRange=range;foot=!!s.player;center=s.cx+':'+s.cz;lastX=x;lastZ=z;
@@ -50,7 +51,7 @@ export function equipment(s,scene,renderer,patch,mobile,wake){
   if(range)for(let i=Math.floor((x-range)/80);i<=Math.floor((x+range)/80);i++)for(let j=Math.floor((z-range)/80);j<=Math.floor((z+range)/80);j++){
    for(let o of grid.get(i+':'+j)||[]){
     const d=Math.hypot(o.x-x,o.z-z);
-    if(d<=range)near.push({o,d})
+    if(o!==using&&d<=range)near.push({o,d})
    }
   }
   near.sort((a,b)=>a.d-b.d);

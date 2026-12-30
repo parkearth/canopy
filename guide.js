@@ -1,3 +1,4 @@
+import {activities} from './activities.js';
 const $=s=>document.querySelector(s),html=(s,h)=>$(s).innerHTML=h,esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),
 ds='松山 信義 大安 中山 中正 大同 萬華 文山 南港 內湖 士林 北投'.split(' ').map(d=>d+'區'),
 tabs=['無障礙入口','兒童遊戲','固定體健','機械體健'],keys='gkbm',
@@ -34,6 +35,7 @@ function choose(k){
 function select(m){
  j=m;const r=A[j]||p.c,at=A.filter(a=>a[0]===r[0]&&a[1]===r[1]);
  html('#choice','<div class="choice"><div><strong>'+esc(A.length?r[2]:'公園參考點')+'</strong><br>'+(A.length?(t?'列載數量 '+r[3]:'淨寬 '+r[3]+' m　坡度 '+r[4]+'%'):'此類資料未列')+(at.length>1?'<br><small>'+at.length+' 筆共用座標</small>':'')+'</div>'+(dst(r)?'<a class="cta" href="'+goto3(r)+'">'+(ds[dst(r)-1]===p.d?'進入':ds[dst(r)-1])+' 3D ↗</a>':'區界待核對')+'</div>');
+ if(t&&activities[r[2]]&&dst(r))$('#choice').insertAdjacentHTML('beforeend','<a class="try312" href="'+goto3(r)+'&play=1"><div><small>第三人稱體驗</small><br><b>'+activities[r[2]]+'</b></div><span>選角色 ▶</span></a>');
  document.querySelectorAll('#rows button').forEach((b,h)=>b.classList.toggle('active',j===h));draw()
 }
 function draw(){
@@ -63,10 +65,18 @@ function list(){
  const q=$('#q').value.trim().replaceAll('台','臺').split(/\s+/),d=$('#district').selectedIndex,f=$('#filter').selectedIndex;
  html('#found','');let cnt=0;
  parks.forEach((a,n)=>{
-  if(d&&a.d!==ds[d-1]||f&&![true,a.g.length,a.k.length,a.b.length+a.m.length,a.s.includes('無障礙廁所')][f])return;
+  if(d&&a.d!==ds[d-1]||f&&![true,a.g.length,a.k.length,a.b.length+a.m.length,a.s.includes('無障礙廁所'),[1,2,3].some(k=>rowsOf(a,k).some(r=>activities[r[2]]))][f])return;
   const text=[a.d,a.n,a.l,a.s,a.b,a.m,a.k].join(' ').replaceAll('台','臺');if(!q.every(w=>text.includes(w)))return;
   const b=document.createElement('button');b.innerHTML=esc(a.n)+'<small>'+a.d+' · '+a.t+(a.g.length?' · '+a.g.length+' 處無障礙入口':'')+'</small>';
-  b.onclick=()=>{dialog.close();openPark(n,f===1?0:f===2?1:f===3?(a.b.length?2:3):undefined)};$('#found').append(b);cnt++
+  const hits=[];
+  for(const k of (f===1?[0]:f===2?[1]:f===3?[2,3]:[1,2,3])){
+   rowsOf(a,k).forEach((r,j)=>{
+    if(f===5&&!activities[r[2]])return;
+    const exact=q.some(w=>w&&r[2].includes(w));if(exact||f===5)hits.push({k,j,exact})
+   })
+  }
+  const first=hits.find(h=>h.exact)||hits[0];
+  b.onclick=()=>{dialog.close();openPark(n,first?.k??(f===1?0:f===2?1:f===3?(a.b.length?2:3):undefined));if(first)select(first.j)};$('#found').append(b);cnt++
  });$('#count').textContent=cnt+' 筆 · 含獨立列示點位';$('#found').scrollTop=0
 }
 $('#q').oninput=$('#district').onchange=$('#filter').onchange=list;$('#find').onclick=()=>{list();dialog.showModal()};$('#close').onclick=()=>dialog.close();

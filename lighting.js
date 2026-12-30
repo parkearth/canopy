@@ -197,13 +197,13 @@ export function material(shader, uniforms, kind) {
 
   if (kind === "building") {
     shader.vertexShader =
-      "flat out vec3 canopyFacadeNormal;\n" +
+      "attribute float datum; flat out float floorDatum; flat out vec3 canopyFacadeNormal;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\ncanopyFacadeNormal=normal;",
+        "#include <begin_vertex>\nfloorDatum=datum; canopyFacadeNormal=normal;",
       );
     shader.fragmentShader =
-      "flat in vec3 canopyFacadeNormal;\n" + shader.fragmentShader;
+      "flat in float floorDatum; flat in vec3 canopyFacadeNormal;\n" + shader.fragmentShader;
   }
   shader.vertexShader =
     "varying vec3 worldPoint;\n" +
@@ -294,7 +294,7 @@ float band(float v,float center,float width,float aa){return 1.-smoothstep(width
      ? ` vec3 nWall=normalize(canopyFacadeNormal)*(gl_FrontFacing?1.:-1.);
  vec3 eye=normalize(cameraPosition-worldPoint);
  vec2 horiz=normalize(nWall.zx*vec2(1.,-1.)+vec2(1.e-6));
- vec2 uv=vec2(dot(worldPoint.xz,horiz),worldPoint.y);
+ vec2 uv=vec2(dot(worldPoint.xz,horiz),worldPoint.y-floorDatum);
  float identity=noise21(floor(nWall.xz*18.+.5)+floor(dot(nWall,worldPoint)*.25+.04));
  float tint=fract(identity*31.);
  vec2 grid=vec2(2.65+.72*identity,3.18);
@@ -355,7 +355,7 @@ float band(float v,float center,float width,float aa){return 1.-smoothstep(width
  }
  vec3 metal=mix(base*.22,vec3(.13,.15,.16)*(1.-uDusk*.8),.35);
  vec3 windowColor=mix(metal,paneColor,glass*(1.-frame));
- outgoingLight=mix(base,mix(base,windowColor,inset),detail);
+ outgoingLight=mix(base,mix(base,windowColor,inset),detail*smoothstep(.0,.12,uv.y));
  }else{
  vec2 slab=abs(fract(worldPoint.xz*.57)-.5);
  outgoingLight*=.86+.14*grain+.12*stone(worldPoint.xz*.37)-.18*step(.49,max(slab.x,slab.y))*detail;

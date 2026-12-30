@@ -1,13 +1,14 @@
 const prefix = "canopy2-" + self.registration.scope + "-",
-  version = prefix + "3110";
+  version = prefix + "3121";
 const files = [
   "./",
   "index.html",
-  "equipment.js", "apparatus.js",
+  "activities.js","slides.js","motion312.js", "equipment.js", "apparatus.js",
   "zones/protected-index.json",
   "protected.js",
   "footing.js",
   "relief.js",
+  "foundation.js",
   "sylvan.js",
   "protected.css",
   ...["male", "female", "deer", "herbalist"].map(
