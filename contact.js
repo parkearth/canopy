@@ -1,3 +1,4 @@
+import {section,project} from "./layers313.js";
 import { geometry } from "./habitat.js";
 import { contains } from "./util.js";
 
@@ -64,6 +65,20 @@ export function contacts(s) {
           b.z2 > z - range
         )
           poly(b.path, false);
+    // Ground clearance follows the same support spacing as the bridge mesh.
+    if(s.relief?.net)for(const seg of s.relief.net.nearby(x,z,range)){
+      if(seg.kind!=="b"||seg.walk)continue;
+      const step=seg.len/seg.steps,at=project(seg,x,z);
+      for(let i=3;i<seg.steps;i+=6){
+        const t=i*step;if(Math.abs(t-at)>range)continue;
+        const X=seg.x+t*seg.dx,Z=seg.z+t*seg.dz,y=s.ground.base(X,Z);
+        if(section(seg,t,y)-y<=2)continue;
+        const corners=[];
+        for(const [u,v] of [[-.6,-.9],[-.6,.9],[.6,.9],[.6,-.9],[-.6,-.9]])
+          corners.push(X+seg.dx*u-seg.dz*v,Z+seg.dz*u+seg.dx*v);
+        poly(corners,false)
+      }
+    }
     for (const p of g.waters) poly(p, true);
     for (const t of trees)
       if (Math.hypot(t.x - x, t.z - z) < range) {

@@ -1,3 +1,5 @@
+import {cityAtlas} from "./city315.js";
+import {atlas3D,tilt} from "./atlas314.js";
 import { zones, zone, path, home, region, json } from "./geo.js";
 import { $, clamp } from "./util.js";
 export function overview(s, v, rows, jump, cross, tell) {
@@ -17,8 +19,21 @@ export function overview(s, v, rows, jump, cross, tell) {
     drag,
     dist,
     dirty = false,
-    bitmap,
+    bitmap, reliefMap, three=!!s.gl,
     loading = false;
+  const city=cityAtlas(zones,zone,ctx,paint);
+  let wide=false,fullScale,cityFit;
+
+  function mode(on){
+    wide=on;
+    toggle.hidden=!wide&&!s.gl;
+    toggle.textContent=wide?(three?"平面":"地形"):(three?"2D":"3D");
+    box.classList.toggle("city315",wide);
+    $("city315").setAttribute("aria-pressed",String(wide));
+    $("mapTitle").textContent=wide?"臺北市　·　12 行政區":zone.name+"　"+(zone.n+zone.extra).toLocaleString()+" 株樹木 · "+zone.lamps.toLocaleString()+" 筆路燈";
+    $("mapNote").textContent=wide?"橘色為目前行政區 · 點區名選區，點地圖選位置":"DTM 地形 · 綠點為樹籍，金點為受保護樹木。點區內看街廓。";
+    for(const [el] of buttons)el.hidden=wide;
+  }
   const [l, t, r, b] = zone.bounds;
   const paths = zones.map((d) => new Path2D("M" + d.ring.join(" ") + "Z"));
   const pixel = (p) => [w / 2 + (p.x - x) * m, h / 2 + (p.z - z) * m],
@@ -44,19 +59,50 @@ export function overview(s, v, rows, jump, cross, tell) {
     }
     return [el, a, d];
   });
-  function fit() {
+  const toggle=$("relief314");
+  toggle.hidden=!s.gl;
+  function prepare(){
+    if(wide||!bitmap||!three)return;
+    if(reliefMap?.sun===s.sun)return;
+    try{reliefMap=atlas3D(bitmap,zone,s.relief,s.sun);reliefMap.sun=s.sun}
+    catch(e){console.warn(e);three=false;toggle.textContent="3D";$("mapNote").textContent="裝置無法建立立體總覽，已切換平面圖"}
+  }
+  function inverse(p){
+    if(wide||!three||!reliefMap)return p;
+    let z=p.z;
+    for(let i=0;i<9;i++)z=p.z+tilt*s.relief.height(p.x,z);
+    const q={x:p.x,z};
+    return region(q)===zone?q:p
+  }
+  toggle.onclick=()=>{three=!three;toggle.textContent=wide?(three?"平面":"地形"):(three?"2D":"3D");prepare();paint()};
+  function measure(){
+    cityFit=city.layout(innerWidth,innerHeight);
+    min=cityFit.scale;
     const ratio = Math.min(2, devicePixelRatio);
     w = innerWidth;
     h = innerHeight;
     canvas.width = w * ratio;
     canvas.height = h * ratio;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    min = Math.min((w - 96) / (r - l), Math.max(90, h - 210) / (b - t));
-    max = Math.max(min * 3, h / 710);
+    fullScale = Math.min((w - 96) / (r - l), Math.max(90, h - 210) / (b - t + 675));
+    fullScale=Math.max(fullScale,min*1.24);
+    max = Math.max(fullScale * 3, h / 710);
+  }
+  function fit(){
+    measure();mode(false);
     x = (l + r) / 2;
     z = (t + b) / 2;
-    m = min;
+    m = fullScale;
     paint();
+  }
+  function cityView(){
+    mode(true);m=min;x=cityFit.x;z=cityFit.z;paint()
+  }
+  function restrict(){
+    if(!wide){x=clamp(x,l,r);z=clamp(z,t,b);return}
+    const k=clamp((m/min-1)/.6,0,1);
+    const limit=(v,center,a,b)=>clamp(v,center+(a-center)*k,center+(b-center)*k);
+    x=limit(x,cityFit.x,city.l,city.r);z=limit(z,cityFit.z,city.t,city.b);
   }
   function paint() {
     if (!dirty) {
@@ -80,18 +126,26 @@ export function overview(s, v, rows, jump, cross, tell) {
       ctx.stroke(p);
     }
     const ring = paths[zone.id - 1];
+    if(wide){
+      city.render(w,h,m,pixel,three,ring);
+    }else{
     ctx.save();
     ctx.clip(ring);
     ctx.fillStyle = "#d4e8e8";
     ctx.fill(ring);
-    if (bitmap) ctx.drawImage(bitmap, l, t, r - l, b - t);
+    if (bitmap&&(!three||!reliefMap)) ctx.drawImage(bitmap, l, t, r - l, b - t);
     ctx.restore();
     ctx.strokeStyle = "#244d44";
     ctx.lineWidth = 1.6 / m;
     ctx.stroke(ring);
+    if(three&&reliefMap){
+      const {out,pad}=reliefMap;
+      ctx.drawImage(out,l,t-pad,r-l,b-t+pad+40);
+    }
+    }
     ctx.restore();
     const used = [];
-    for (const [el, a, d] of buttons) {
+    for (const [el, a, d] of wide?[]:buttons) {
       let [u, y] = pixel(a),
         dx = d.center[0] - a.x,
         dz = d.center[1] - a.z,
@@ -115,7 +169,7 @@ export function overview(s, v, rows, jump, cross, tell) {
         used.push([u, ys]);
       }
     }
-    const [u, y] = pixel(v.target);
+    const [u, y] = pixel({x:v.target.x,z:v.target.z-(!wide&&three&&reliefMap?tilt*s.relief.height(v.target.x,v.target.z):0)});
     ctx.beginPath();
     ctx.arc(u, y, 6, 0, Math.PI * 2);
     ctx.fillStyle = "#d85c38";
@@ -123,6 +177,7 @@ export function overview(s, v, rows, jump, cross, tell) {
     ctx.strokeStyle = "#fff";
     ctx.lineWidth = 2;
     ctx.stroke();
+    if(wide)city.names(w,h,m,pixel);
     const step =
       [10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
         .filter((n) => n * m <= 100)
@@ -167,7 +222,9 @@ export function overview(s, v, rows, jump, cross, tell) {
         g.fill();
         g.stroke();
       }
-      bitmap = img;
+      g.globalCompositeOperation="destination-in";
+      g.fillStyle="#fff";g.fill(paths[zone.id-1]);
+      bitmap = img;prepare();
       paint();
     } catch {
       $("mapNote").textContent = "總覽底圖尚未快取，可點區內位置回到街景。";
@@ -175,7 +232,7 @@ export function overview(s, v, rows, jump, cross, tell) {
       loading = false;
     }
   }
-  function open(full = true) {
+  function open(full = true,cityOnly=false) {
     if (!box.hidden) return;
     s.over = true;
     box.hidden = false;
@@ -186,16 +243,8 @@ export function overview(s, v, rows, jump, cross, tell) {
       m = max * 0.75;
     }
     $("near").textContent = s.gl ? "回 3D" : "回街廓";
-    $("mapTitle").textContent =
-      zone.name +
-      "　" +
-      (zone.n + zone.extra).toLocaleString() +
-      " 株樹木 · " +
-      zone.lamps.toLocaleString() +
-      " 筆路燈";
-    $("mapNote").textContent =
-      "綠點為樹籍，金點為受保護樹木。點區內看街廓，點鄰區切換。";
-    build();
+    if(cityOnly){cityView();return}
+    prepare();build();
   }
   function close() {
     s.over = false;
@@ -204,6 +253,7 @@ export function overview(s, v, rows, jump, cross, tell) {
     v.draw();
   }
   function visit(p) {
+    p=inverse(p);
     const d = region(p);
     if (!d) {
       $("mapNote").textContent = "此處超出臺北市界，請點選區內位置。";
@@ -218,17 +268,25 @@ export function overview(s, v, rows, jump, cross, tell) {
   }
   function zoom(f, a = w / 2, c = h / 2, allow = true) {
     const p = world(a, c);
+    if(wide && f>1 && m*f>=Math.max(fullScale*1.05,min*2.1)){
+      const d=region(p);
+      if(d&&d!==zone){touch.clear();drag=true;cross(d,p);return}
+    }
     if (allow && m * f > max * 1.12 && region(p) === zone) {
       visit(p);
       return;
     }
+    if(!wide&&m*f<fullScale*.995)mode(true);
+    if(wide&&f>1&&m*f>=fullScale&&region(p)===zone){mode(false);prepare();build()}
     m = clamp(m * f, min, max);
     x = p.x - (a - w / 2) / m;
     z = p.z - (c - h / 2) / m;
+    restrict();
     paint();
   }
   canvas.onwheel = (e) => {
     e.preventDefault();
+    if(document.querySelector("dialog[open]"))return;
     zoom(Math.exp(-clamp(e.deltaY, -160, 160) * 0.003), e.clientX, e.clientY);
   };
   canvas.onpointerdown = (e) => {
@@ -252,22 +310,33 @@ export function overview(s, v, rows, jump, cross, tell) {
     }
     if (!drag && Math.hypot(u - old[0], y - old[1]) < 5) return;
     drag = true;
-    x = clamp(x - (u - old[0]) / m, l, r);
-    z = clamp(z - (y - old[1]) / m, t, b);
+    x = clamp(x - (u - old[0]) / m, wide?city.l:l, wide?city.r:r);
+    z = clamp(z - (y - old[1]) / m, wide?city.t:t, wide?city.b:b);
+    if(wide&&m<min*1.01){x=cityFit.x;z=cityFit.z}
     touch.set(e.pointerId, [u, y]);
     paint();
   };
   canvas.onpointerup = (e) => {
-    if (touch.delete(e.pointerId) && !drag) visit(world(e.clientX, e.clientY));
+    if(touch.delete(e.pointerId)&&!drag){
+      const d=wide&&city.hit(e.clientX,e.clientY);
+      if(d){if(d===zone){fit();prepare();build()}else cross(d,home(d))}
+      else visit(world(e.clientX,e.clientY))
+    }
   };
   canvas.onpointercancel = () => touch.clear();
   $("full").onclick = () => open();
-  $("fit").onclick = fit;
+  $("fit").onclick = ()=>{fit();prepare();build()};
+  $("city315").onclick=cityView;
+  $("all315").onclick=()=>open(true,true);
   $("near").onclick = close;
-  $("plus").onclick = () => zoom(1.6);
+  $("plus").onclick = () => {if(wide){if(m*1.6>=fullScale){fit();prepare();build();return}m*=1.6;x+=(zone.center[0]-x)*.55;z+=(zone.center[1]-z)*.55;restrict();paint()}else zoom(1.6)};
   $("minus").onclick = () => zoom(1 / 1.6);
   addEventListener("resize", () => {
-    if (!box.hidden) fit();
+    if(!box.hidden){
+      const k=wide?m/min:m/fullScale;
+      measure();m=clamp(k*(wide?min:fullScale),min,max);
+      if(wide)restrict();paint()
+    }
   });
   addEventListener("keydown", (e) => {
     if (

@@ -196,6 +196,7 @@ export function view(s, ground, tap, moved) {
   addEventListener("resize", size);
   size();
   function position(x, z, d = len, a = angle, t = tilt, level = 0) {
+    level+=s.ground?.base(x,z)||0;
     target.set(x, level, z);
     len = d;
     angle = a;
@@ -217,7 +218,7 @@ export function view(s, ground, tap, moved) {
       return;
     }
     d = clamp(d, 5, 1280);
-    let level = p.y || 0;
+    let level = p===target ? 0 : p.y || 0;
     if (d > 72 || instant) {
       closeTarget = null;
       level = 0;
@@ -229,7 +230,7 @@ export function view(s, ground, tap, moved) {
       position(p.x, p.z, d, a, t, level);
       return;
     }
-    let old = [target.x, target.z, len, angle, tilt, target.y],
+    let old = [target.x, target.z, len, angle, tilt, target.y-(s.ground?.base(target.x,target.z)||0)],
       to = [p.x, p.z, d, a, t, level],
       now = performance.now();
     flight = (time) => {
@@ -278,8 +279,8 @@ export function view(s, ground, tap, moved) {
       for (let [id, h, k, p, mesh] of s.bld) {
         if (!mesh) continue;
         data.set(mesh, offset);
-        if (s.player) {
-          const {floor,bottom}=foundation(p,s.ground.base);
+        if (s.relief) {
+          const {floor,bottom}=foundation(p,s.ground.base,s.relief.net.door);
           floors.fill(floor,offset/3,(offset+mesh.length)/3);
           for(let j=1;j<mesh.length;j+=3)
             data[offset+j]=mesh[j]<.2 ? bottom : floor+mesh[j];
@@ -318,7 +319,7 @@ export function view(s, ground, tap, moved) {
       idx = [];
     for (let [id, height, k, p] of s.bld) {
       if (!s.build || (!k && !s.guess) || p.length < 8) continue;
-      const {floor,bottom}=s.player?foundation(p,s.ground.base):{floor:0,bottom:-.1};
+      const {floor,bottom}=s.relief?foundation(p,s.ground.base,s.relief.net.door):{floor:0,bottom:-.1};
       let pts = [],
         col = new T.Color(k === 2 ? "#c6c9c0" : k ? "#a3b8b8" : "#759499"),
         off = pos.length / 3;
@@ -555,7 +556,7 @@ export function view(s, ground, tap, moved) {
     tips.receiveShadow = true;
     tipsList = near;
     trees.add(tips, edge);
-    if (s.player)
+    if (s.relief)
       trees.traverse((o) => {
         if (!o.isInstancedMesh) return;
         const a = o.instanceMatrix.array;
@@ -610,7 +611,7 @@ export function view(s, ground, tap, moved) {
           )
             continue;
           const y = target.y + (cam.position.y - target.y) * k;
-          if (u.h > y * 0.51) between.add(u);
+          if (u.h > (y-(u.baseY||0))*0.51) between.add(u);
         }
       }
       const close = medium
@@ -658,10 +659,11 @@ export function view(s, ground, tap, moved) {
       plane.position.set(s.cx, 0, s.cz);
       tex.needsUpdate = true;
       let u = s.sun;
-      light.target.position.set(s.cx, 0, s.cz);
+      const datum=s.ground.base(s.cx,s.cz);
+      light.target.position.set(s.cx, datum, s.cz);
       light.position.set(
         s.cx + u.x * 1230,
-        Math.max(u.y, 0.001) * 1230,
+        datum+Math.max(u.y, 0.001) * 1230,
         s.cz + u.z * 1230,
       );
       shadowAnchor = s.player ? null : shadowAnchor;
@@ -705,7 +707,7 @@ export function view(s, ground, tap, moved) {
   }
   function screen(p) {
     if (gl) {
-      let v = new T.Vector3(p.x, p.h || 0, p.z).project(cam);
+      let v = new T.Vector3(p.x, (p.h || 0)+(p.absolute?0:s.ground.base(p.x,p.z)), p.z).project(cam);
       return [((v.x + 1) * w) / 2, ((1 - v.y) * h) / 2, v.z < 1 && v.z > 0];
     }
     return [
@@ -877,6 +879,12 @@ export function view(s, ground, tap, moved) {
       }
     } else if (gl) {
       controls.update();
+      if(!closeTarget&&!flight){
+        const dy=s.ground.base(controls.target.x,controls.target.z)-controls.target.y;
+        cam.position.y+=dy;controls.target.y+=dy;
+      }
+      const minHeight=s.ground.base(cam.position.x,cam.position.z)+1.7;
+      if(cam.position.y<minHeight){cam.position.y=minHeight;cam.lookAt(controls.target)}
       target.copy(controls.target);
     }
     const modalOpen = document.querySelector("dialog").open;
@@ -958,7 +966,7 @@ export function view(s, ground, tap, moved) {
         if (closeTarget && len > 74 && !flight) {
           closeTarget = null;
           $("macro").textContent = "近看";
-          controls.target.y = 0;
+          controls.target.y = s.ground.base(target.x,target.z);
         }
         let low = (moving && len >= 64) || len > 625;
         trees.children[4].visible = !low;
@@ -1019,6 +1027,7 @@ export function view(s, ground, tap, moved) {
       pin.style.top = y + "px";
     }
     stars.layout(w, h);
+    if(s.track?.row.k==="u")$("goldStars").style.visibility="hidden";else $("goldStars").style.visibility="";
     if (!s.player) {
       moved(target);
     }
@@ -1050,17 +1059,14 @@ export function view(s, ground, tap, moved) {
         new T.Vector2((e.clientX / w) * 2 - 1, 1 - (e.clientY / h) * 2),
         cam,
       );
-      let p = ray.ray.intersectPlane(
-        new T.Plane(new T.Vector3(0, 1, 0), 0),
-        new T.Vector3(),
-      );
+      let p = ray.intersectObject(plane,false)[0]?.point;
       if (!p) return;
       // Cheap analytic picking avoids raycasting every triangle in the forest.
       let hit, t;
       const sphere = new T.Sphere(),
         at = new T.Vector3();
       for (let tree of s.trees) {
-        sphere.center.set(tree.x, tree.h * (tree.cy ?? 0.72), tree.z);
+        sphere.center.set(tree.x, s.ground.base(tree.x,tree.z)+tree.h * (tree.cy ?? 0.72), tree.z);
         sphere.radius = Math.max(0.9, tree.r * 0.92);
         if (!ray.ray.intersectSphere(sphere, at)) continue;
         const distance = at.distanceTo(cam.position);

@@ -1,3 +1,4 @@
+import {label,kinds} from "./path314.js";
 import { activities } from "./motion312.js";
 import { inspectEquipment } from "./equipment.js";
 import { goldCard } from "./protected.js";
@@ -1999,8 +2000,8 @@ on("layers", () => {
 });
 on("help", () =>
   modal(
-    "森境臺北 3.12.0",
-    '<p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇四項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。步行在原頁操作。點「街景 ↗」會將所選位置的座標傳至 Google 地圖，在外部開啟附近街景。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。3D 街廓精細範圍約 1.05 km 見方。點全區可看行政區總覽。區界由國土測繪中心提供，門牌來自臺北市民政局。</p><p>以臺北當地時間推估太陽位置與平面陰影，低角度截短。未量測冠幅、地形、透光率。遮蔭按樹冠形狀、季節葉量估算，重疊處累積遮光，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
+    "森境臺北 3.15.0",
+    '<p><b>全市總覽</b>　按「全市」或從全區繼續拉遠。點區名選公園，點地圖選位置。全市地形採固定光源暈渲，回到單區可查看日照變化。</p><p><b>地形讀數</b>　第三人稱頂端顯示地面高程和面向前後各 10 公尺的平均坡度。點讀數可切換地下道透視。藍色帶為推估地下線位。在「視角 → 立體步道」選入口，或走到對應端點點選進入。沿線上推前進、下推回頭、左右靠邊，走到任一端點即可離開。</p><p>高程採用內政部國土測繪中心 <a href="https://data.gov.tw/dataset/178729" target="_blank" rel="noopener">2026 年版 20 公尺 DTM</a>（政府資料開放授權條款第 1 版），外圍備援使用 Mapzen Terrain Tiles。橋面、地下道、堤防、人行道及入口依地形與 © OpenStreetMap contributors 圖資推估，並非實測淨高、坡度或無障礙路線。</p><p>單指拖曳、雙指縮放旋轉。電腦用右鍵旋轉，滾輪縮放。按 N 朝北。點樹冠查看樹籍，點「探索」選擇四項功能，「日照」調整時間，「視角」展開鏡頭工具，再點 ☷ 切換建物與樹穴。手機可上下捲動工具卡。</p><p>臺北市工務局公園處 2026 年 12 月資料快照，政府資料開放授權條款第 1 版。行道樹 89,626 株、公園樹 85,181 株。樹穴同編號同座標取首筆。樹高及胸徑暫按 m、cm。樹高缺值或逾 50 m 以 5 m 示意，不計樹影。</p><p>© OpenStreetMap contributors，ODbL 1.0，Geofabrik 2026/12/21。預設串流臺北市都發局 2025 I3S 建物，載入中、斷線或失敗時使用 OSM。OSM 建物為輪廓拉伸，依高度、樓層 × 3.2 m 或 9 m 示意。步行在原頁操作。點「街景 ↗」會將所選位置的座標傳至 Google 地圖，在外部開啟附近街景。地面燈依桿高、地下路廊及燈距推估，缺桿高採估值，僅隱藏地下通道推估範圍內的密集燈列，可能有誤判，無即時開關、配光或照度驗證。點天氣查更新時間。3D 街廓精細範圍約 1.05 km 見方。點全區可看行政區總覽。區界由國土測繪中心提供，門牌來自臺北市民政局。</p><p>以臺北時間、DTM 地形及周圍樹木建物估算地面陰影，低角度截短。樹冠及透光率為推估。遮蔭按樹冠形狀、季節葉量估算，重疊處累積遮光，分母含建物及非步行面積。結果僅供探索，不作施工或通行依據。</p><div class="row"><button id="clear">清除本機收藏</button></div>',
   ),
 );
 $("content").addEventListener("click", (e) => {
@@ -2054,13 +2055,6 @@ async function boot() {
   }
   await ensureCity();
 
-  s.ensureRelief = async () => {
-    if (!s.relief)
-      [s.relief, s.woods] = await Promise.all([
-        loadRelief(path),
-        woodlandMap(path),
-      ]);
-  };
   s.footCards = {
     equipment(o){
       mode(-1,true);
@@ -2100,12 +2094,25 @@ async function boot() {
     sun();
   };
   s.loadGround = (x, z) => load(x, z);
+  [s.relief,s.walkRoutes]=await Promise.all([loadRelief(path),get(path+"walk314.json")]);
+  s.ensureRelief=async()=>{if(!s.woods)s.woods=await woodlandMap(path)};
   v = view(s, ground, tap, moved);
   $("macro").hidden = !s.gl;
   text("engine", s.gl ? "3D" : "2D");
   $("district").textContent = zone.name + " ⌄";
   localStorage.setItem("last-zone", zone.id);
   overview(s, v, rows, jump, cross, tell);
+  $("paths314").onclick=()=>{
+    const list=s.walkRoutes;
+    modal(zone.name+" · 立體步道",'<p>點選路線後選擇角色。上推沿線前進，下推回頭，左右移動到步道兩側。路幅、坡度及通行狀態為模擬，不能用於導航。</p>'+
+      Object.entries(kinds).map(([k,n])=>{
+        const items=list.filter(r=>r.k===k).sort((a,b)=>Number(!a.name)-Number(!b.name)||b.length-a.length);
+        return items.length?'<details class="trList"><summary>'+n+'　'+items.length+' 段</summary>'+items.map(r=>{
+          const [x,z]=r.points[0];
+          return '<a href="forest.html?d='+zone.id+'#x='+x+'&z='+z+'&len=90&walk314='+r.id+'"><span>'+esc(label(r))+'</span><b>'+Math.round(r.length)+' m　›</b></a>'
+        }).join('')+'</details>':''
+      }).join(''));
+  };
   v.fly(
     startPoint,
     clamp(+query.get("len") || 254, 35, 540),
@@ -2136,6 +2143,11 @@ async function boot() {
     s.parkPoint = startPoint;
     v.draw();
     tell(query.get("parkPoint").slice(0,65) + "　·　位置示意");
+  }
+  if(query.has("walk314")&&s.gl){
+    s.request314=s.walkRoutes.find(r=>r.id===query.get("walk314"));
+    if(s.request314&&Math.hypot(s.request314.points[0][0]-s.cx,s.request314.points[0][1]-s.cz)<20)$("ground36").click();
+    else s.request314=null;
   }
   if (query.has("example")) {
     mode(0);

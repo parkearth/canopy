@@ -500,3 +500,33 @@ body.onFoot #panel:not([hidden]){animation:none!important;opacity:1;pointer-even
 #roam #ride312 #end312{background:#ffdfa8;color:#55391b}
 body.riding312 #roam :is(#pad36,#dash36,#vel36,#trail36,#center36,.rbar,#tip36),body.onFoot:has(#panel:not([hidden])) #use312,#roam #ride312[hidden],#roam #use312[hidden]{display:none!important}
 @media(max-height:520px){#roam #ride312{left:auto;right:12px;width:260px;transform:none;bottom:12px}#roam #use312{bottom:32px}}
+#roam #dtm313{position:absolute;left:50%;transform:translateX(-50%);top:max(16px,env(safe-area-inset-top));height:48px;padding:0 10px;border-radius:18px;min-width:94px;display:grid;place-content:center;line-height:1.4;letter-spacing:0;font:600 12px system-ui;font-variant-numeric:tabular-nums}
+#dtm313 small{font-size:10px}
+#roam #dtm313[aria-pressed=true]{background:#063347ed;border-color:#72e2ff;color:#99f0ff}
+body.riding312 #roam #dtm313{display:none}
+@media(max-width:379px){#roam .rbar{left:5px;right:5px}#roam .rbar button{font-size:12px;padding:0 8px;gap:3px}#roam #dtm313{left:54%;font-size:11px;min-width:80px;padding:0 4px}}
+#roam #dtm313 small{color:#e0faff!important;opacity:1!important;font:600 11px/1.35 system-ui}
+@media(max-width:440px){
+  #roam #dtm313{left:calc(50% + 17px);min-width:91px;padding:0 6px}
+  #roam .rbar button{gap:5px;padding-right:11px;font-size:13px}
+  #roam #who36{padding-left:4px}
+}
+@media(max-width:379px){
+  #roam #who36 span{display:none}
+  #roam #dtm313{left:calc(50% + 11px);min-width:82px}
+  #roam .rbar button{padding-right:6px;font-size:12px}
+}
+@media(max-width:344px){#roam #who36 img{width:28px;height:28px}#roam #dtm313{left:calc(50% + 7px)}}
+#roam #gate314:not([hidden]){position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(var(--safe) + 170px);width:max-content;max-width:90vw;min-height:45px;border-radius:24px;padding:9px 19px;color:#f7fffb;background:linear-gradient(145deg,#3c716de8,#092737f0);font:600 14px system-ui}
+#roam #gate314[hidden],body.onFoot:has(#panel:not([hidden])) #gate314{display:none!important}
+.trList{margin:10px 0;background:#ffffff75;border-radius:16px;padding:12px;color:#163e47}
+.trList summary{cursor:pointer;font-weight:700;padding:5px}
+.trList a{display:flex;justify-content:space-between;gap:10px;padding:14px 5px;text-decoration:none;border-top:1px solid #19433e20;color:#16453e}
+.trList b{white-space:nowrap}
+@media(max-height:520px){#roam #gate314:not([hidden]){bottom:46px;max-width:39vw}}
+#overview.city315 #edges{display:none}
+#overview #city315[aria-pressed=true]{color:#fff!important;background:linear-gradient(145deg,#43817c,#113e48)!important;text-shadow:none}
+#overview .atlasFoot div{gap:7px}
+#overview .atlasFoot div button{padding:8px 13px;min-height:44px}
+@media(max-width:379px){#overview .atlasFoot div button{padding:6px 10px}#districtBar>*{padding:7px 10px}#overview .atlasFoot div{gap:5px}}
+@media(max-height:530px){#overview.city315 #mapNote{display:none}#overview.city315 #mapScale{bottom:57px}}

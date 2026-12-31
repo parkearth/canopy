@@ -257,7 +257,7 @@ float band(float v,float center,float width,float aa){return 1.-smoothstep(width
  }
  vec2 lUV=(worldPoint.xz-uOrigin)/1050.+.5;
  vec3 pool=texture2D(uLamp,vec2(lUV.x,1.-lUV.y)).rgb;
- float lampStrength=uNight*exp(-max(0.,worldPoint.y-uEye.y*uEye.w-4.)*.19);
+ float lampStrength=uNight*exp(-max(0.,worldPoint.y-uEye.y-4.)*.19);
  outgoingLight+=pool*lampStrength*(.14+diffuseColor.rgb*1.25)*${kind === "ground" ? "1.4" : ".84"};
  ${
    kind === "ground"

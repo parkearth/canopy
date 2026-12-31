@@ -4,18 +4,16 @@ import {foundation} from '../foundation.js';
 import {contains} from '../util.js';
 import assert from 'node:assert/strict';
 const read=f=>JSON.parse(fs.readFileSync(f));
-let old=true;
-global.fetch=async f=>new Response(fs.readFileSync(old?f.replace('ground312.bin','terrain.bin'):f));
+global.fetch=async f=>new Response(fs.readFileSync(f));
 const dir='zones/3/', ring=read('zones/index.json')[2].ring;
-const a=(await loadRelief(dir)).height;
-old=false;
-const b=(await loadRelief(dir)).height;
+const a=(await loadRelief(dir,"ground312.bin")).height;
+const fresh=await loadRelief(dir);const b=fresh.height;
 const seen=new Set(),road=[],bld=[];
 const inside=(x,z)=>contains(ring,x,z)&&z<1200;
 for(let tile of read(dir+'city/index.json')){
  const [walls,roads]=read(dir+'city/'+tile+'.json');
  for(const [id,k,,name,pts] of roads){
-   if(k!==2||!name||seen.has(id))continue;
+   if(fresh.net.masked.has(id)||k!==2||!name||seen.has(id))continue;
    seen.add(id);
    let next=0,prev;
    for(let i=2;i<pts.length;i+=2){

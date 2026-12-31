@@ -75,7 +75,7 @@ export function equipment(s,scene,renderer,patch,mobile,wake){
   for(const [m,arr] of groups){
    m.visible=true;m.count=arr.length;m.userData.rows=arr;m.castShadow=m.userData.hi||foot;
    for(let i=0;i<arr.length;i++){
-    const o=arr[i];tmp.position.set(o.x,s.ground.floor(o.x,o.z)+.015,o.z);
+    const o=arr[i];tmp.position.set(o.x,s.ground.surfaceFloor(o.x,o.z)+.015,o.z);
     tmp.rotation.y=o.a.kind==='g'?-.22:0;tmp.updateMatrix();m.setMatrixAt(i,tmp.matrix)
    }
    m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();active.push(m)

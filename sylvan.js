@@ -470,7 +470,7 @@ export function forest(s, scene, patch, mobile) {
                       put(
                         litter,
                         u,
-                        s.ground.floor(u, v) + 0.009,
+                        s.ground.surfaceFloor(u, v) + 0.009,
                         v,
                         0.028 + rand() * 0.065,
                         0.006,
@@ -555,7 +555,7 @@ export function canopyView(s, patch) {
   patch(m.material, "leaf");
   m.receiveShadow = m.castShadow = true;
   spots.forEach(([u, v, r, a, b], i) => {
-    o.position.set(u, a * 0.54, v);
+    o.position.set(u, s.ground.base(u,v)+a * 0.54, v);
     o.rotation.set(0.19, b * 6.28, 0.21);
     o.scale.set(r, a * 0.62, r * 1.07);
     o.updateMatrix();

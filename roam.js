@@ -1,3 +1,5 @@
+import {track,label,kinds} from "./path314.js";
+import {drive,advance,posture} from "./stride.js";
 import { rider, machinery, activities } from "./motion312.js";
 import { footing } from "./footing.js";
 import { contacts } from "./contact.js";
@@ -22,12 +24,20 @@ export function roaming(s, actors, cam, target, start, restore) {
   const hud = document.createElement("section");
   hud.id = "roam";
   hud.hidden = true;
-  hud.innerHTML = `<div id="look36"></div><div class="rbar"><button id="who36"><img alt=""><b></b><span>⌄</span></button><button id="quit36">↗　回地圖</button></div>
+  hud.innerHTML = `<div id="look36"></div><button id="dtm313" aria-pressed="false" title="切換地下道透視"><b></b><small></small></button><div class="rbar"><button id="who36"><img alt=""><b></b><span>⌄</span></button><button id="quit36">↗　回地圖</button></div>
  <button id="trail36" hidden title="朝向最近的動物調查點"><i>↑</i><span></span></button><div id="tip36" role="status"></div>
  <div id="pad36" aria-label="移動搖桿"><i aria-hidden="true"></i><span class="bezel39" aria-hidden="true"></span><em aria-hidden="true"></em><b aria-hidden="true"></b></div>
  <button id="dash36" aria-pressed="false"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><circle cx="22" cy="5" r="2.5"/><path d="m6 13 6-5 7 3 4 5 6-2 M18 11l-5 8 8 4-1 6 M13 19l-5 6H2"/></svg><span>快跑</span></button>
  <button id="center36" aria-label="鏡頭回正">◎</button><output id="vel36"></output>`;
   document.body.append(hud);
+  const gauge=$("dtm313");
+  gauge.onclick=()=>{
+    if(s.track){tip("步道模型高程 · 坡度依路線前進方向估算");return}
+    const active=s.ground.toggle();
+    gauge.setAttribute("aria-pressed",String(active));
+    s.player.changed=true;
+    tip(active?"藍色為地下道推估線位 · 坡度按面向前後各 10 m 估算":"已關閉地下透視");
+  };
   const picker = document.createElement("dialog");
   picker.id = "choose36";
   document.body.append(picker);
@@ -69,8 +79,8 @@ export function roaming(s, actors, cam, target, start, restore) {
     pitch = 0.23,
     heading = 0,
     last = 0,
-    vx = 0,
-    vz = 0,
+    torso,
+    motor = {speed:0}, probe = {x:0,z:0},
     sprint = false,
     stick,
     drag,
@@ -111,7 +121,7 @@ export function roaming(s, actors, cam, target, start, restore) {
   function reset() {
     keys.clear();
     stick = drag = null;
-    vx = vz = ax = ay = 0;
+    motor.speed = ax = ay = 0;
     knob.style.transform = "";
     pad.classList.remove("tracking");
   }
@@ -128,8 +138,9 @@ export function roaming(s, actors, cam, target, start, restore) {
     picker.showModal();
   }
   trigger.onclick = $("who36").onclick = choose;
-  $("cancel36").onclick = () => picker.close();
+  $("cancel36").onclick = () => {s.request314=null;picker.close()};
   picker.onclose = () => {
+    s.request314=null;
     s.startRide=null;
     token++;
   };
@@ -221,9 +232,45 @@ export function roaming(s, actors, cam, target, start, restore) {
   play.id="use312";play.hidden=deck.hidden=true;deck.id="ride312";
   deck.innerHTML='<div><b id="title312"></b><output id="speed312"></output></div><input aria-label="動作速度" id="tempo312" type="range" min="55" max="135" step="5" value="100"><div><button id="pause312">暫停</button><button id="angle312">換視角</button><button id="end312">離開設施</button></div>';
   hud.append(play,deck);
+  const gate=document.createElement("button");
+  gate.id="gate314";gate.hidden=true;hud.append(gate);
+  let choice=null;
+  function enter314(row,rev=false){
+    const tr=track(row,s.ground.base,rev),p=s.player;
+    reset();s.ground.activate(tr);s.ground.update(tr.nodes[0].x,tr.nodes[0].z);
+    const first=tr.get(0);p.x=first.x;p.z=first.z;
+    heading=Math.atan2(first.dx,first.dz);smoothYaw=yaw=heading-Math.PI;
+    eyeY=first.y;eyeVelocity=animSpeed=follow=p.speed=0;p.changed=true;
+    play.hidden=true;scanTime=checkAt=0;
+    tip("上推前進 · 下推回頭 · 兩端可離開");
+  }
+  gate.onclick=()=>{
+    const tr=s.track,p=s.player;
+    if(!tr){if(choice)enter314(choice.row,choice.rev);return}
+    if(tr.at>1.2&&tr.at<tr.L-1.2){tip("請走到任一端離開，或點回地圖");return}
+    refresh(p.x,p.z);
+    const free=spawn(p);
+    if(!free){tip("出口受阻，可從另一端離開或回地圖");return}
+    reset();s.ground.activate(null);Object.assign(p,free);s.ground.update(p.x,p.z);
+    eyeY=s.ground.floor(p.x,p.z);eyeVelocity=p.speed=0;p.changed=true;
+    checkedTiles=null;gate.hidden=true;scanTime=checkAt=0;tip("已回到地面");
+  };
   function scan(time){
     if(time<scanTime)return;scanTime=time+260;
     const p=s.player;
+    gate.hidden=true;choice=null;
+    if(s.track){
+      const tr=s.track;
+      play.hidden=true;gate.hidden=false;
+      gate.textContent=tr.at<=1.2||tr.at>=tr.L-1.2?"離開"+kinds[tr.row.k]+"　›":kinds[tr.row.k]+"　"+Math.round(tr.at)+" / "+Math.round(tr.L)+" m";
+      return
+    }
+    let best=8;
+    for(const row of s.walkRoutes)for(const rev of [false,true]){
+      const [x,z]=row.points.at(rev?-1:0),d=Math.hypot(x-p.x,z-p.z);
+      if(d<best){best=d;choice={row,rev}}
+    }
+    if(choice){gate.hidden=false;gate.textContent="進入 "+label(choice.row)+" ›"}
     let score=Infinity;nearest=null;
     for(const o of s.props||[]){
       if(!activities[o.name])continue;
@@ -232,11 +279,11 @@ export function roaming(s, actors, cam, target, start, restore) {
       const rank=d-(o===s.equipFocus?6:0);
       if(rank<score){score=rank;nearest=o}
     }
-    play.hidden=!nearest||hero==='deer';
+    play.hidden=!!choice||!nearest||hero==='deer';
     if(!play.hidden)play.textContent='▶　'+activities[nearest.name]+'　·　'+nearest.name
   }
   function begin(o){
-    if(!s.player||ride||!o||!activities[o.name])return;
+    if(s.track||!s.player||ride||!o||!activities[o.name])return;
     if(hero==='deer'){tip('請切換為人形角色');return}
     const p=s.player;
     if(Math.hypot(p.x-o.x,p.z-o.z)>9){s.prepareGround();tip('請靠近設施至 9 公尺內');return}
@@ -244,7 +291,7 @@ export function roaming(s, actors, cam, target, start, restore) {
     const m=machinery(o.name),rig=rider(pivot,obj,o.name,m);
     const origin=new T.Vector3(o.x,s.ground.floor(o.x,o.z)+.015,o.z);
     m.mesh.position.copy(origin);actors.add(m.mesh);
-    ride={o,m,rig,origin,time:0,rate:1,paused:false,view:0,changed:true,home:[p.x,p.z],ended:false};
+    gate.hidden=true;ride={o,m,rig,origin,time:0,rate:1,paused:false,view:0,changed:true,home:[p.x,p.z],ended:false};
     s.using=o;p.x=o.x;p.z=o.z;p.speed=0;
     shade.visible=cast.visible=false;
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('look36').animate?.([{opacity:1,background:'#103234'},{opacity:0,background:'#103234'}],320);
@@ -300,8 +347,8 @@ export function roaming(s, actors, cam, target, start, restore) {
     return {changed,yaw:changed?azimuth:smoothYaw,moving:false}
   }
 
-  function spawn() {
-    const aim=s.equipFocus;
+  function spawn(origin=target) {
+    const aim=s.track?null:s.equipFocus;
     if(aim && Math.hypot(aim.x-target.x,aim.z-target.z)<6)
       for(let r of [5,6.5,4,8])for(let theta of [-.4,.4,0,-1,1,2,-2,3]){
         const x=aim.x+r*Math.sin(theta),z=aim.z+r*Math.cos(theta);
@@ -310,8 +357,9 @@ export function roaming(s, actors, cam, target, start, restore) {
       }
     for (let r = 0; r <= 100; r += 1.5)
       for (let a = 0; a < 6.28; a += 0.35) {
-        const x = target.x + r * Math.sin(a),
-          z = target.z + r * Math.cos(a);
+        const x = origin.x + r * Math.sin(a),
+          z = origin.z + r * Math.cos(a);
+        if(s.track&&r>9)return null;
         refresh(x, z);
         if (inside(zone, { x, z }) && !blocked(x, z, true, 1.05))
           return { x, z };
@@ -331,7 +379,7 @@ export function roaming(s, actors, cam, target, start, restore) {
         return;
       }
       if (!s.player) {
-        const p = spawn();
+        const p = s.request314?{x:s.request314.points[0][0],z:s.request314.points[0][1]}:spawn();
         if (!p) {
           dispose(gltf.scene);
           $("msg36").textContent = "附近沒有可落腳的地面，請先移至公園。";
@@ -364,7 +412,7 @@ export function roaming(s, actors, cam, target, start, restore) {
         slopeSpeed = 1;
         effort = pitchSlope = eyeVelocity = follow = 0;
       }
-      if (k === "deer" && blocked(s.player.x, s.player.z, true, 1.03)) {
+      if (!s.track&&!s.request314&&k === "deer" && blocked(s.player.x, s.player.z, true, 1.03)) {
         const free = spawn();
         if (!free) {
           dispose(gltf.scene);
@@ -375,8 +423,9 @@ export function roaming(s, actors, cam, target, start, restore) {
       }
       mix?.stopAllAction();
       dispose(obj);
-      hero = k;s.hero=k;scanTime=0;
+      hero = k;s.hero=k;animSpeed=lean=motor.speed=0;scanTime=0;
       obj = gltf.scene;
+      torso=k==="deer"?null:posture(obj);
       obj.rotation.y = k === "deer" ? Math.PI : 0;
       obj.traverse((o) => {
         if (o.isMesh) {
@@ -411,6 +460,7 @@ export function roaming(s, actors, cam, target, start, restore) {
       $("who36").querySelector("b").textContent = names[k];
       const auto=s.startRide;
       s.startRide=null;picker.close();
+      if(s.request314){enter314(s.request314);s.request314=null;return}
       if(auto&&hero!=='deer'){begin(auto);return}
       tip("滑動轉向 · 點選設施、樹木、路燈或動物");
     } catch (e) {
@@ -424,7 +474,7 @@ export function roaming(s, actors, cam, target, start, restore) {
   function leave() {
     if (!s.player) return;
     reset();
-    stop();s.hero=null;play.hidden=true;
+    stop();s.ground.activate(null);gate.hidden=true;s.hero=null;play.hidden=true;
     pivot.removeFromParent();
     fill.removeFromParent();
     mix.stopAllAction();
@@ -464,7 +514,7 @@ export function roaming(s, actors, cam, target, start, restore) {
     pad.classList.remove("tracking");
     knob.style.transform = "";
     if (cancel) {
-      vx = vz = 0;
+      motor.speed = 0;
       if (s.player) {
         s.player.speed = 0;
         s.player.changed = true;
@@ -561,8 +611,8 @@ export function roaming(s, actors, cam, target, start, restore) {
       performance.now() - lastStick > 140 &&
       Math.hypot(e.clientX - tap.sx, e.clientY - tap.sy) < 8
     ) {
-      vx = vz = 0;
-      s.pickGround(e.clientX, e.clientY);
+      motor.speed = 0;
+      if(s.track?.row.k!=="u")s.pickGround(e.clientX,e.clientY);
     }
   }
   for (const k of ["pointerup", "pointercancel", "lostpointercapture"])
@@ -602,8 +652,14 @@ export function roaming(s, actors, cam, target, start, restore) {
     )
       return false;
     if(ride)return rideFrame(dt);
+    if(s.track?.row.k==="u")$("trail36").hidden=true;
     scan(time);
     s.ground.update(p.x, p.z);
+    const tr=s.track,axis=tr?.get(tr.at);
+    if(tr&&!drag){
+      const front=Math.atan2(-axis.dx,-axis.dz);
+      yaw+=wrap(front-yaw)*(1-Math.exp(-dt*9));
+    }
     const turn = key("ArrowLeft") - key("ArrowRight");
     yawRate += (turn * 2.15 - yawRate) * (1 - Math.exp(-dt * 12));
     yaw += yawRate * dt;
@@ -619,26 +675,23 @@ export function roaming(s, actors, cam, target, start, restore) {
     const sin = Math.sin(smoothYaw),
       cos = Math.cos(smoothYaw),
       alpha = 1 - Math.exp(-dt * (r || f ? (run ? 7.6 : 11) : 17));
-    vx += ((r * cos - f * sin) * speed - vx) * alpha;
-    vz += ((-r * sin - f * cos) * speed - vz) * alpha;
-    if (Math.hypot(vx, vz) < 0.07) vx = vz = 0;
-    const prevX = p.x,
-      prevZ = p.z;
     refresh(p.x, p.z);
-    if (checkedTiles !== s.bld) {
+    if (!tr && checkedTiles !== s.bld) {
       checkedTiles = s.bld;
       if (blocked(p.x, p.z, true, hero === "deer" ? 1.01 : 0.43)) {
         const free = spawn();
         if (free) {
           Object.assign(p, free);
           p.changed = true;
-          vx = vz = 0;
+          motor.speed = 0;
         } else {
           leave();
           return false;
         }
       }
     }
+    drive(motor,heading,tr?-axis.dx:sin,tr?-axis.dz:cos,r,f,speed,alpha);
+    const {x:vx,z:vz}=motor;
     const dirLength = Math.max(0.01, Math.hypot(vx, vz));
     const incline =
       s.ground.floor(p.x + vx / dirLength, p.z + vz / dirLength) -
@@ -660,9 +713,18 @@ export function roaming(s, actors, cam, target, start, restore) {
         effort * (run ? 0.48 : 0.08));
     slopeSpeed += (allowed - slopeSpeed) * (1 - Math.exp(-9 * dt));
     const pace = slopeSpeed;
+    probe.x=p.x;probe.z=p.z;
     const x = p.x + vx * dt * pace,
       z = p.z + vz * dt * pace;
-    if (
+    let trial;
+    if(tr){
+      const forward=vx*axis.dx+vz*axis.dz,lateral=-vx*axis.dz+vz*axis.dx;
+      const dt0=dt*pace*(stair?.62:1);
+      trial=tr.probe(forward*dt0,lateral*dt0,hero==="deer"?.62:.36);
+      if(Math.max(Math.abs(trial.x-s.cx),Math.abs(trial.z-s.cz))<420){
+        probe.x=trial.x;probe.z=trial.z;
+      }
+    }else if (
       !inside(zone, { x, z }) ||
       Math.max(Math.abs(x - s.cx), Math.abs(z - s.cz)) > 440
     ) {
@@ -670,24 +732,26 @@ export function roaming(s, actors, cam, target, start, restore) {
       p.boundary = true;
     } else {
       p.boundary = false;
-      move(p, vx * dt * pace, vz * dt * pace, hero === "deer" ? 1.01 : 0.43);
+      move(probe, vx * dt * pace, vz * dt * pace, hero === "deer" ? 1.01 : 0.43);
     }
-    p.speed = Math.hypot(p.x - prevX, p.z - prevZ) / Math.max(dt, 0.001);
-    if (Math.abs(f) + Math.abs(r) > 0.3 && p.speed < 0.045 && !p.boundary) {
+    heading=advance(p,probe,heading,dt,motor,hero==="deer");
+    if(tr&&p.speed>0)tr.commit(trial);
+    if(motor.pivot)stalled=0;
+    if (!tr&&Math.abs(f) + Math.abs(r) > 0.3 && p.speed < 0.045 && !p.boundary) {
       stalled += dt;
       if (stalled > 0.65) {
         tip("前方受阻 · 左右推搖桿繞行");
         stalled = -3;
-        vx = vz = 0;
+        motor.speed = 0;
       }
     } else stalled = 0;
-    const turnBy =
-      p.speed > 0.1 ? wrap(Math.atan2(p.x - prevX, p.z - prevZ) - heading) : 0;
-    heading += clamp(turnBy * (1 - Math.exp(-13 * dt)), -9 * dt, 9 * dt);
+    const turnBy=motor.turn/Math.max(.001,dt)*.065;
     lean +=
       (clamp(turnBy, -0.65, 0.65) * Math.min(p.speed / 5, 1) * 0.13 - lean) *
       (1 - Math.exp(-9 * dt));
-    animSpeed += (p.speed - animSpeed) * (1 - Math.exp(-dt * 16));
+    const gait=motor.pivot ? .65 : p.speed;
+    animSpeed += (gait - animSpeed) * (1 - Math.exp(-dt * (motor.pivot?36:19)));
+    if(motor.pivot) animSpeed=Math.min(animSpeed,.85);
     animate(
       animSpeed < (state === "Idle" ? 0.16 : 0.08)
         ? "Idle"
@@ -752,6 +816,7 @@ export function roaming(s, actors, cam, target, start, restore) {
     );
     cast.scale.set(0.8, 1 + reachSun, 1);
     if (hero !== "deer") {
+      torso?.restore();
       placeFeet.restore?.();
       mix.update(dt);
       obj.rotation.x = pitchSlope * 0.25 * clamp(animSpeed, 0, 1);
@@ -776,6 +841,7 @@ export function roaming(s, actors, cam, target, start, restore) {
     eyeY = clamp(eyeY, groundY - 0.41, groundY + 0.41);
     pivot.position.set(p.x, groundY, p.z);
     pivot.rotation.y = heading;
+    torso?.apply(heading);
     placeFeet(dt, animSpeed, p.speed * dt, effort, pitchSlope);
     const sp = Math.round(p.speed * 36);
     if (sp !== prevSpeed) {
@@ -784,6 +850,14 @@ export function roaming(s, actors, cam, target, start, restore) {
     }
     if (time >= checkAt) {
       checkAt = time + 300;
+      if(tr){
+        const a=tr.get(tr.at-4),b=tr.get(tr.at+4);
+        gauge.firstElementChild.textContent=groundY.toFixed(1)+" m";
+        gauge.lastElementChild.textContent=stair?"階梯":((b.y-a.y)*100/Math.max(.1,Math.min(4,tr.L-tr.at)+Math.min(4,tr.at))).toFixed(1)+"% · 沿線";
+      }else{
+      const slope=(s.ground.base(p.x+fx*10,p.z+fz*10)-s.ground.base(p.x-fx*10,p.z-fz*10))*5;
+      gauge.firstElementChild.textContent=(s.relief.official(p.x,p.z)?"DTM ":"備援 ")+s.ground.base(p.x,p.z).toFixed(1)+" m";
+      gauge.lastElementChild.textContent=(slope>0?"+":"")+slope.toFixed(1)+"% · 透視";}
       const dist = (a) => Math.hypot(a.x - p.x, a.z - p.z);
       dest =
         s.wild &&
@@ -802,7 +876,7 @@ export function roaming(s, actors, cam, target, start, restore) {
     const aim = clamp(p.speed * 0.11, 0, 0.54);
     follow += (aim - follow) * (1 - Math.exp(-dt * 6));
     const desired = (hero === "deer" ? 5.8 : 4.9) + follow * 0.48;
-    const clearance = boom(p.x, p.z, sin, cos, desired);
+    const clearance = tr?3.4:boom(p.x, p.z, sin, cos, desired);
     const prior = arm;
     arm = Math.min(
       clearance,
@@ -818,7 +892,7 @@ export function roaming(s, actors, cam, target, start, restore) {
     hill += (grade - hill) * (1 - Math.exp(-dt * 5));
     const fov = 55 + Math.min(1, p.speed / 5.5) * 4 + Math.max(0, 3 - arm) * 4;
     const changed =
-      p.changed ||
+      p.changed || motor.turn!==0 ||
       Math.abs(grade - hill) > 0.001 ||
       Math.abs(eyeVelocity) > 0.004 ||
       Math.abs(aim - follow) > 0.002 ||
@@ -853,12 +927,23 @@ export function roaming(s, actors, cam, target, start, restore) {
           target.y + (limit - target.y) / f,
         );
       }
+      if(tr){
+        const behind=tr.get(tr.at-3.35),ahead=tr.get(tr.at+1.8);
+        const left=Math.max(0,3.35-tr.at);
+        cam.position.set(behind.x-left*behind.dx,Math.min(behind.y+2.86,Math.max(behind.y+1.7,eyeY+1.98)),behind.z-left*behind.dz);
+        target.set(ahead.x,ahead.y+1.03,ahead.z);
+        if(tr.row.k!=="u" && drag){
+          cam.position.set(p.x+arm*sin,eyeY+1.25+arm*Math.tan(smoothPitch),p.z+arm*cos);
+          target.set(p.x,eyeY+1,p.z);
+        }
+        if(tr.at>tr.L-1.8){target.x+=axis.dx*1.8;target.z+=axis.dz*1.8}
+      }
       cam.lookAt(target);
     }
     return {
       changed,
       yaw: smoothYaw,
-      moving: p.speed > 0.05 || Math.abs(delta) > 0.008,
+      moving: motor.turn!==0 || p.speed > 0.05 || Math.abs(delta) > 0.008,
     };
   };
 }

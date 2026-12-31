@@ -1,18 +1,32 @@
+import {ribbon} from "./path314.js";
+import {layers,structures} from "./layers313.js";
 import * as T from "./vendor/three.module.min.js";
 import { clamp } from "./util.js";
-export async function loadRelief(path) {
+export async function loadRelief(path,legacy="") {
   const read = async (file) => {
     const r = await fetch(path + file);
     if (!r.ok) throw Error(file);
     return r;
   };
-  const [[x0, z0, w, h, ways], buf] = await Promise.all([
+  const [[x0, z0, w, h, ways], buf, rows, bits] = await Promise.all([
     read("grade.json").then((r) => r.json()),
-    read("ground312.bin").then((r) => r.arrayBuffer()),
+    read(legacy || "dtm313.bin").then((r) => r.arrayBuffer()),
+    legacy ? [] : read("net313.json").then(r=>r.json()),
+    legacy ? null : read("valid313.bin").then(r=>r.arrayBuffer()),
   ]);
-  const H = new Int16Array(buf);
+  const H = legacy ? new Int16Array(buf) : new Uint16Array(buf);
+  const flags=new Uint8Array(bits);
+  function official(x,z){
+    const i=Math.floor((x-x0)/20),j=Math.floor((z-z0)/20);
+    if(i<0||j<0||i>=w-1||j>=h-1)return false;
+    const test=k=>flags[k>>3]&(1<<(k&7)),k=j*w+i;
+    return !!(test(k)&&test(k+1)&&test(k+w)&&test(k+w+1))
+  }
   if (H.length !== w * h) throw Error("terrain");
-  const at = (x, z) => H[clamp(z, 0, h - 1) * w + clamp(x, 0, w - 1)] * 0.1;
+  const at = (x,z) => {
+    const h0=H[clamp(z,0,h-1)*w+clamp(x,0,w-1)];
+    return legacy ? h0*.1 : (h0-6000)/40;
+  };
   // Monotone Hermite slopes avoid extra peaks and pits between DEM samples.
   const tangent = (l, r) => (l * r <= 0 ? 0 : (2 * l * r) / (l + r));
   function cubic(p, a, b, q, t) {
@@ -33,8 +47,10 @@ export async function loadRelief(path) {
       cubic(at(i - 1, k), at(i, k), at(i + 1, k), at(i + 2, k), a);
     return cubic(row(j - 1), row(j), row(j + 1), row(j + 2), b);
   }
+  const net=layers(rows,height);
   const cells = new Map();
   for (const [id, stairs, count, width, incline, pts] of ways) {
+    if(net.masked.has(id))continue;
     let total = 0;
     for (let i = 1; i < pts.length; i++)
       total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
@@ -71,10 +87,10 @@ export async function loadRelief(path) {
         }
     }
   }
-  return { height, cells, x0, z0 };
+  return { height:net.terrain, cells, x0, z0,net,official };
 }
 export function terrain(s, plane, scene) {
-  const flat = plane.geometry;
+  const flat = plane.geometry, overlay=structures(scene);
   let mesh;
   const pathMat = new T.MeshLambertMaterial({
     vertexColors: true,
@@ -92,7 +108,7 @@ export function terrain(s, plane, scene) {
     anchor,
     detailed = false;
   function base(x, z) {
-    if (!s.player || !s.relief) return 0;
+    if (!s.relief) return 0;
     if (ox !== s.cx || oz !== s.cz) return s.relief.height(x, z);
     const u = (x - ox) / 5 + 105,
       v = (z - oz) / 5 + 105,
@@ -110,11 +126,13 @@ export function terrain(s, plane, scene) {
           (1 - b) * q.getZ(k + 1);
   }
   function rebuild() {
-    const use = !!s.player;
+    const use=!!s.relief;
+    if(!s.player){overlay.show(false);last=null;patch=[];near=[];buckets.clear();anchor=null;}
     if (use && !mesh) mesh = new T.PlaneGeometry(1050, 1050, 210, 210);
     plane.geometry = use ? mesh : flat;
-    paths.visible = use;
+    paths.visible = !!s.player;
     if (!use) {
+      overlay.show(false);
       buckets.clear();
       near = [];
       patch = [];
@@ -210,6 +228,7 @@ export function terrain(s, plane, scene) {
           });
         }
       }
+      overlay.build(s.relief.net,x,z,base,patch,s.track?.row.ids);
       const g = new T.BufferGeometry();
       g.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
       g.setAttribute("position", new T.Float32BufferAttribute(points, 3));
@@ -237,7 +256,7 @@ export function terrain(s, plane, scene) {
       detailed = near.some((p) => Math.hypot(p.x - x, p.z - z) < 10);
     }
   }
-  function floor(x, z) {
+  function surfaceFloor(x, z) {
     let y = base(x, z);
     for (const p of buckets.get(key(x, z)) || none) {
       const u = x - p.x,
@@ -248,9 +267,24 @@ export function terrain(s, plane, scene) {
     }
     return y;
   }
+  function floor(x,z){return s.track?s.track.floor(x,z):surfaceFloor(x,z)}
+  let deck;
+  function activate(tr){
+    if(deck){deck.removeFromParent();deck.geometry.dispose();deck.material.dispose();deck=null}
+    scene.userData.inside=null;
+    s.track=tr;last=null;anchor=null;
+    if(!tr)return;
+    deck=ribbon(tr);
+    if(tr.row.k==='u'){
+      const hall=new T.Scene();hall.background=new T.Color(0xabcacf);
+      hall.fog=new T.FogExp2(0x9cbbc1,.023);hall.add(deck);scene.userData.inside=hall;
+    }else scene.add(deck);
+  }
   return {
-    base,
+    surfaceFloor,activate,
+    base, toggle:overlay.toggle,
     nearest(x, z) {
+      if(s.track)return s.track.nearest(x,z);
       let best = Infinity,
         step = null;
       for (const p of near) {

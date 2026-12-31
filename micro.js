@@ -46,7 +46,8 @@ export function micro(s, mobile, uniforms, scene) {
           }
     }
     g.lineJoin = g.lineCap = "round";
-    for (const [, type, , , p] of s.roads) {
+    for (const [id, type, , , p] of s.roads) {
+      if(s.relief?.net.masked.has(id))continue;
       path(p);
       if (mountain && type === 0) {
         g.strokeStyle = "#524329";

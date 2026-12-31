@@ -60,7 +60,7 @@ for (const zone of zones) {
   }
   s.player = null;
   g.rebuild();
-  assert.equal(g.base(s.cx, s.cz), 0);
+  assert.ok(Math.abs(g.base(s.cx,s.cz)-relief.height(s.cx,s.cz))<.001);
   assert.ok(!g.paths.visible);
 }
 console.log(hits, "walk surface samples within 1cm of geometry");

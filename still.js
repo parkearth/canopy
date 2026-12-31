@@ -45,7 +45,10 @@ export function stillPass(renderer, city, camera, actors) {
       sky.intensity = hemi.intensity;
       actors.fog = city.fog;
     }
-    if (rest) {
+    if(city.userData.inside){
+      valid=false;
+      renderer.render(city.userData.inside,camera);
+    }else if (rest) {
       if (!valid) {
         renderer.getDrawingBufferSize(dims);
         if (!rt || rt.width !== dims.x || rt.height !== dims.y) {

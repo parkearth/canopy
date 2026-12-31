@@ -1,3 +1,4 @@
+import {contact,shadeTerrain} from "./sun314.js";
 import { darkness } from "./lighting.js";
 import { solar, route, clamp } from "./util.js";
 export const size = 1050,
@@ -71,11 +72,13 @@ export function mask(c, s, trees = s.trees) {
   if (sun.y <= 0) return;
   const dx = -sun.x / Math.max(sun.y, 0.12),
     dz = -sun.z / Math.max(sun.y, 0.12);
+  shadeTerrain(c,s,sun);
+  const baseY=s.ground?.base||s.relief?.height;
   c.fillStyle = "#000";
   for (let [, height, src, p] of s.bld) {
     if (!s.build || (!src && !s.guess)) continue;
-    let u = height * dx,
-      v = height * dz;
+    const drop=contact(baseY,p[0],p[1],height,dx,dz);
+    let u = drop * dx, v=drop * dz;
     path(c, p, u, v);
     c.fill();
     for (let i = 2; i < p.length; i += 2) {
@@ -97,9 +100,9 @@ export function mask(c, s, trees = s.trees) {
     const scale = t.shade ?? 1;
     c.globalAlpha = 0.32 + 0.65 * density;
     c.beginPath();
+    const drop=contact(baseY,t.x,t.z,t.h*(t.cy??.68),dx,dz);
     c.ellipse(
-      t.x + dx * t.h * (t.cy ?? 0.68),
-      t.z + dz * t.h * (t.cy ?? 0.68),
+      t.x + dx * drop, t.z + dz * drop,
       scale * Math.hypot(t.r, t.h * (t.ry ?? 0.34) * Math.hypot(dx, dz)),
       t.r * (t.shade ?? 1),
       Math.atan2(dz, dx),

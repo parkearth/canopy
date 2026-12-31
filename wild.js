@@ -255,10 +255,10 @@ export function wildlife(s, select, scene) {
             .filter((a) => distance(a) < 100)
             .sort((a, b) => distance(a) - distance(b))
         : s.sites;
-      for (const a of s.wild ? candidates || [] : []) {
+      for (const a of s.wild && s.track?.row.k!=="u" ? candidates || [] : []) {
         if (Math.abs(a.x - s.cx) > 525 || Math.abs(a.z - s.cz) > 525) continue;
         const [x, y, ok] = screen(
-          s.player ? { ...a, h: s.ground.base(a.x, a.z) + 1 } : a,
+          s.player ? { ...a, h: 1 } : a,
         );
         if (
           !(s.player && distance(a) < 42) &&
@@ -346,7 +346,7 @@ export function wildlife(s, select, scene) {
       if (m.contact) m.contact.position.y += lift;
       const [x, y, ok] = screen(
         scene
-          ? { x: pos.x, h: pos.y + 0.6 * m.model.root.scale.x, z: pos.z }
+          ? { absolute:true,x: pos.x, h: pos.y + 0.6 * m.model.root.scale.x, z: pos.z }
           : a,
       );
       if (ok && s.player && m.model.root.visible)
