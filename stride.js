@@ -28,6 +28,8 @@ export function advance(p,probe,heading,dt,drive,deer){
     drive.speed=Math.min(drive.speed,.45);
   }else if(useful && dt>0 && dx*drive.x+dz*drive.z>0){
     p.x=probe.x;p.z=probe.z;p.speed=d/dt;
+    drive.turn=error;
+    return heading+error;
   }
   return heading+rotate;
 }
@@ -57,4 +59,19 @@ export function posture(model){
       twist(spine,correction);twist(neck,-correction);
     }
   }
+}
+
+// Quaternion -> XYZ can represent a yaw beyond 90° with X=Z=π.
+// Replace the whole rotation so locomotion never inherits those axes.
+export function faceForward(root, heading){
+  root.rotation.set(0,heading,0,'YXZ');
+}
+export function resumeWalking(root,model,heading,mixer,actions){
+  faceForward(root,heading);
+  model.position.set(0,0,0);
+  model.rotation.set(0,0,0);
+  mixer.stopAllAction();
+  actions.Idle.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
+  mixer.update(0);
+  root.updateMatrixWorld(true);
 }

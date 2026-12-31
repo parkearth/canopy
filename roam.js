@@ -1,5 +1,5 @@
 import {track,label,kinds} from "./path314.js";
-import {drive,advance,posture} from "./stride.js";
+import {drive,advance,posture,faceForward,resumeWalking} from "./stride.js";
 import { rider, machinery, activities } from "./motion312.js";
 import { footing } from "./footing.js";
 import { contacts } from "./contact.js";
@@ -288,6 +288,9 @@ export function roaming(s, actors, cam, target, start, restore) {
     const p=s.player;
     if(Math.hypot(p.x-o.x,p.z-o.z)>9){s.prepareGround();tip('請靠近設施至 9 公尺內');return}
     reset();s.prepareGround();
+    torso?.restore();
+    placeFeet.restore?.();
+    placeFeet.clearSupport?.();
     const m=machinery(o.name),rig=rider(pivot,obj,o.name,m);
     const origin=new T.Vector3(o.x,s.ground.floor(o.x,o.z)+.015,o.z);
     m.mesh.position.copy(origin);actors.add(m.mesh);
@@ -314,7 +317,16 @@ export function roaming(s, actors, cam, target, start, restore) {
     reset();scanTime=0;p.changed=true;checkedTiles=null;
     follow=0;eyeY=s.ground.floor(p.x,p.z);arm=5;
     cam.fov=lens;cam.updateProjectionMatrix();last=0;
-    animate('Idle');tip('已離開設施')
+    animSpeed=lean=yawRate=eyeVelocity=effort=pitchSlope=stalled=p.speed=0;
+    motor={speed:0};slopeSpeed=1;
+    smoothYaw=yaw;
+    heading=yaw+Math.PI;
+    pivot.position.set(p.x,eyeY,p.z);
+    resumeWalking(pivot,obj,heading,mix,acts);
+    state="Idle";
+    placeFeet(0,0,0);
+    pivot.updateMatrixWorld(true);
+    tip('已離開設施')
   }
   s.useEquipment=begin;
   play.onclick=()=>begin(nearest);
@@ -840,7 +852,7 @@ export function roaming(s, actors, cam, target, start, restore) {
     eyeVelocity = (eyeVelocity - omega * v0 * dt) * decay;
     eyeY = clamp(eyeY, groundY - 0.41, groundY + 0.41);
     pivot.position.set(p.x, groundY, p.z);
-    pivot.rotation.y = heading;
+    faceForward(pivot,heading);
     torso?.apply(heading);
     placeFeet(dt, animSpeed, p.speed * dt, effort, pitchSlope);
     const sp = Math.round(p.speed * 36);

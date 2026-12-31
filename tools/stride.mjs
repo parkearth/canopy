@@ -29,7 +29,7 @@ for(const hz of [15,30,60,120])for(const deer of [true,false])for(const yaw of [
  }
 }
 console.log({maxErrDegrees:maxErr*180/Math.PI,committed,turns});
-assert(maxErr<=.10501);
+assert(maxErr<1e-7);
   for (const name of ["deer", "male", "female", "herbalist"]) {
     const b = fs.readFileSync("players/" + name + ".glb"),
       n = b.readUInt32LE(12);

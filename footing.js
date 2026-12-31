@@ -153,6 +153,14 @@ export function footing(pivot, model, skin, deer, ground) {
       chains.forEach((row, i) =>
         row.forEach((b, j) => b.quaternion.copy(original[i][j])),
       );
+    place.clearSupport = () => {
+      previous = null;
+      legs.forEach((leg,i) => {
+        leg.position.copy(rest[i]);
+        shift[i].set(0,0,0);
+      });
+      model.position.y=0;
+    };
     return place;
   }
   // This GLB faces -Z. Its 'Front' chain is anatomically posterior.
